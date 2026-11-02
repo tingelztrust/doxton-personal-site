@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {postgresAdapter} from '@payloadcms/db-postgres'
 import {BlocksFeature,CodeBlock,FixedToolbarFeature,lexicalEditor} from '@payloadcms/richtext-lexical'
 import {zh} from '@payloadcms/translations/languages/zh'
@@ -26,6 +27,7 @@ import {contentPreview} from './endpoints/contentPreview'
 const dirname=path.dirname(fileURLToPath(import.meta.url))
 const slug=(c:CollectionConfig):CollectionConfig=>({...c,hooks:{...c.hooks,beforeValidate:[...(c.hooks?.beforeValidate||[]),fillSlug]}})
 export default buildConfig({
+ cookiePrefix:'ps-'+createHash('sha256').update(new URL(process.env.PAYLOAD_PUBLIC_URL||'http://localhost:8080').origin).digest('hex').slice(0,16),
  serverURL:'',cors:[process.env.SITE_ORIGIN||'http://localhost:8080',process.env.PAYLOAD_PUBLIC_URL||'http://localhost:8080'],csrf:[process.env.PAYLOAD_PUBLIC_URL||'http://localhost:8080'],
  i18n:{fallbackLanguage:'zh',supportedLanguages:{zh,en}},
  admin:{user:Users.slug,meta:{titleSuffix:' · 网站内容管理'},importMap:{baseDir:dirname},components:{Nav:'/components/OrderedNav#OrderedNav',views:{dashboard:{Component:'/components/Dashboard#Dashboard'}}}},

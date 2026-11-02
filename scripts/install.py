@@ -56,13 +56,15 @@ def install(args):
                 run([*ssh,edge,remote_command],input=json.dumps(payload).encode())
             finally:
                 subprocess.run([*ssh,'-O','exit',edge],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        else:private(state/'nginx.conf',nginx_config('runtime:4322',secret['BRIDGE_KEY'],cms=True))
+
         email=args.email or input('管理员邮箱：').strip()
         if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',email):raise ValueError('A valid administrator email is required')
         password=secrets.token_urlsafe(24)
         private(state/'init.env','INIT_ADMIN_EMAIL='+email+'\nINIT_ADMIN_PASSWORD='+password+'\nINIT_SITE_NAME=我的网站\nINIT_EMPTY_DATABASE=1\n')
         private(state/'access.txt','网站：'+origin+'\n后台：'+c['admin_url']+'/admin\n邮箱：'+email+'\n初始密码：'+password+'\n首次登录后请修改密码。此文件不可分享或提交。\n')
         private(state/'settings.json',json.dumps(c,ensure_ascii=False,indent=2))
+    secret=dict(line.split('=',1) for line in (state/'secrets.env').read_text().splitlines() if '=' in line)
+    private(state/'nginx.conf',nginx_config('runtime:4322',secret['BRIDGE_KEY'],cms=True))
     private(state/'compose.json',json.dumps(make_compose(state,c),indent=2))
     for name in ['media','publish','publish/site']:
         p=state/'data'/name;p.mkdir(parents=True,exist_ok=True)
@@ -87,6 +89,9 @@ def install(args):
         compose(state,'run','--rm','--no-deps','--env-from-file',state/'init.env',*first_schema,'cms','node','--import=tsx/esm','/app/scripts/init.ts')
         (state/'initialized').write_text('initialized\n');(state/'init.env').unlink()
     compose(state,'up','-d','--wait','--wait-timeout','360')
+    # Existing bind-mounted config changes do not trigger Compose recreation.
+    compose(state,'exec','-T','nginx','nginx','-t')
+    compose(state,'exec','-T','nginx','nginx','-s','reload')
     wait_site(c['origin'])
     print('安装验收：网站首页 HTTP 200，Payload 和发布器已启动。')
     print('网站：'+c['origin']);print('后台：'+c['admin_url']+'/admin');print('管理员初始凭据仅存于 '+str(state/'access.txt'))

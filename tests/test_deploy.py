@@ -8,9 +8,9 @@ class Deploy(unittest.TestCase):
   for name in ['postgres','publisher','runtime','cms']:self.assertNotIn('ports',d['services'][name])
  def test_split_front_contains_nginx_only(self):
   d=m.edge_compose('/test',8080,'127.0.0.1','edge-test');self.assertEqual(list(d['services']),['nginx'])
- def test_split_backend_exposes_only_cms_and_authenticated_bridge(self):
+ def test_split_backend_exposes_admin_proxy_and_authenticated_bridge(self):
   d=m.make_compose('/test',{'mode':'split','project':'site-test','port':8081,'bind':'127.0.0.1','origin':'http://example.invalid:8080','admin_url':'http://localhost:8081','image':'personal-site:test','bridge_bind':'100.100.100.100','bridge_port':4322,'edge_target':'site-publisher@example.invalid'})
-  self.assertNotIn('nginx',d['services']);self.assertIn('ports',d['services']['cms']);self.assertIn('ports',d['services']['runtime']);self.assertNotIn('ports',d['services']['postgres'])
+  self.assertIn('nginx',d['services']);self.assertNotIn('ports',d['services']['cms']);self.assertIn('ports',d['services']['nginx']);self.assertIn('ports',d['services']['runtime']);self.assertNotIn('ports',d['services']['postgres'])
 
  def test_nginx_has_real_line_breaks_and_no_literal_newline_escape(self):
   text=m.nginx_config("127.0.0.1:4322","a"*64);self.assertNotIn(chr(92)+"n",text);self.assertIn("location /api/ { return 404; }",text)

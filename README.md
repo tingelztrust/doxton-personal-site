@@ -17,7 +17,7 @@
 | 方案 | 内容端 | 前台端 |
 |---|---|---|
 | 单机整合 | 同一服务器运行 Payload、PostgreSQL、Astro 构建发布器、动态 API、Nginx | 同机 Nginx 提供静态网站与同源接口 |
-| 双端隔离 | Payload、PostgreSQL、Astro 构建发布器、动态 API | 另一服务器只常驻 Nginx 和静态发布物，不安装 Node/Payload/数据库 |
+| 双端隔离 | Payload、PostgreSQL、Astro 构建发布器、动态 API、后台认证代理 | 另一服务器只常驻 Nginx 和静态发布物，不安装 Node/Payload/数据库 |
 
 双端公开端不转发 `/admin`、Payload 通用 API 或管理员凭据。媒体、留言、音乐和 IP 识别通过白名单动态接口连接内容端；内容端断线时静态文章仍可访问，动态功能可能不可用。
 
@@ -85,3 +85,9 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 ## 隐私与边界
 
 见 [安全说明](docs/安全说明.md)。本项目不能阻止站长主动公开私人素材，也不提供任意新增业务模块的无代码生成器。音乐版权由上传者负责，测试音频由脚本生成，不附带商业歌曲。
+
+### 内网后台登录修复
+
+后台通过认证代理兼容普通 HTTP 浏览器缺少 Fetch Metadata 的情况，仅为缺失 Origin 的 GET/HEAD 请求补同源来源；显式跨站来源和非安全方法仍保持原来的拒绝规则。两套后台按各自后台 URL 使用独立 Cookie 名称，避免同 IP 不同端口互相覆盖登录态。双端内容机现在也运行自动配置的后台 Nginx，公开端仍只运行其原有 Nginx，不开放后台。
+
+已安装实例更新源码和镜像后重新执行 `./install.sh`，安装器自动补齐/更新后台代理配置；不清数据库，不重置密码。

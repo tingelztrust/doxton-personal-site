@@ -14,7 +14,7 @@ def make_compose(root,c):
     if c['mode']=='single':
         svc['nginx']={**common(NGINX),'ports':[f"{c['bind']}:{c['port']}:80"],'volumes':[root+'/nginx.conf:/etc/nginx/conf.d/default.conf:ro',data+'/publish/site:/srv/site:ro'],'depends_on':['runtime','cms']}
     else:
-        svc['cms']['ports']=[f"{c['bind']}:{c['port']}:3000"]
+        svc['nginx']={**common(NGINX),'ports':[f"{c['bind']}:{c['port']}:80"],'volumes':[root+'/nginx.conf:/etc/nginx/conf.d/default.conf:ro',data+'/publish/site:/srv/site:ro'],'depends_on':['runtime','cms']}
         svc['runtime']['ports']=[f"{c['bridge_bind']}:{c['bridge_port']}:4322"]
         svc['publisher']['environment']['EDGE_TARGET']=c['edge_target']
         svc['publisher']['volumes']+=[root+'/edge_key:/run/secrets/edge_key:ro',root+'/edge_known_hosts:/run/secrets/edge_known_hosts:ro']
@@ -58,4 +58,8 @@ def nginx_config(upstream,key,cms=False):
  location / { try_files $uri/index.html $uri $uri.html =404; add_header Cache-Control "public, max-age=0, must-revalidate"; }
 }
 '''
+    if cms:
+        # Only safe originless requests receive a local origin; preserve foreign Origin.
+        text = 'map "$request_method:$http_origin:$http_sec_fetch_site" $cms_auth_origin {\n default $http_origin;\n "~^(GET|HEAD)::(same-origin|same-site|none)?$" "$scheme://$http_host";\n}\n' + text
+        text = text.replace('proxy_pass http://$cms_backend;', 'proxy_pass http://$cms_backend; proxy_set_header Origin $cms_auth_origin;')
     return text

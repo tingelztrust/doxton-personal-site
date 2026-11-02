@@ -1,4 +1,4 @@
-# One-time administrator SSH installation. Publication key has no general shell.
+# Idempotent administrator SSH installation/update. Publication key has no general shell.
 import json,os,pwd,re,subprocess,sys
 from pathlib import Path
 def main():
@@ -23,5 +23,7 @@ def main():
     (root/'nginx.conf').write_text(nginx_config(d['backend'],d['bridge_key']));(root/'nginx.conf').chmod(0o600)
     (root/'compose.json').write_text(json.dumps(edge_compose(root,d['port'],d['bind'],project+'-edge'),indent=2))
     subprocess.run(['docker','compose','-f',str(root/'compose.json'),'up','-d'],check=True)
+    subprocess.run(['docker','compose','-f',str(root/'compose.json'),'exec','-T','nginx','nginx','-t'],check=True)
+    subprocess.run(['docker','compose','-f',str(root/'compose.json'),'exec','-T','nginx','nginx','-s','reload'],check=True)
     print(json.dumps({'ok':True,'account':account,'root':str(root)}))
 if __name__=='__main__':main()

@@ -103,3 +103,5 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 ### 数据库升级
 
 安装器自动执行版本化数据库迁移。老版数据库仅在完整匹配基线字段后登记旧结构，随后只增添本版表和字段；不会通过 development schema push 修改已有库，也不会删除内容。请先 `./site backup` 再升级；不要并行运行两个安装器。
+
+双端已有安装升级时也会自动同步 edge 的受限发布接收器与 Nginx 路由，执行配置检查和 reload；不需要手工补荐歌接口。

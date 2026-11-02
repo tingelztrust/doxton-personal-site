@@ -57,7 +57,7 @@ if a.action=='seed':
  # Generate copyright-free audible audio rather than downloading anyone's music.
  audio=io.BytesIO()
  with wave.open(audio,'wb') as wav:
-  wav.setnchannels(1);wav.setsampwidth(2);wav.setframerate(16000);wav.writeframes(b''.join(struct.pack('<h',int(2000*math.sin(2*math.pi*440*i/16000))) for i in range(16000*12)))
+  wav.setnchannels(1);wav.setsampwidth(2);wav.setframerate(16000);wav.writeframes(b''.join(struct.pack('<h',int(2000*math.sin(2*math.pi*440*i/16000))) for i in range(16000*120)))
  boundary='SiteTest'+uuid.uuid4().hex;meta=json.dumps({'alt':mark+' 测试音频','visibility':'private'})
  multipart=(f'--{boundary}\r\nContent-Disposition: form-data; name="_payload"\r\n\r\n{meta}\r\n--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="release-test.wav"\r\nContent-Type: audio/wav\r\n\r\n').encode()+audio.getvalue()+f'\r\n--{boundary}--\r\n'.encode()
  code,body,_=request('/api/media','POST',multipart,True,headers={'Content-Type':'multipart/form-data; boundary='+boundary})

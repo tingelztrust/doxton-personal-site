@@ -13,6 +13,6 @@ RUN export PAYLOAD_SECRET="$(node -e 'process.stdout.write(require("crypto").ran
 COPY --chown=node:node apps/web ./apps/web
 COPY services ./services
 COPY scripts/init.ts ./scripts/init.ts
-RUN chown -R node:node /app/apps/cms/.next
+RUN chown -R node:node /app/apps/web /app/apps/cms/.next
 USER node
 CMD ["python3","/app/services/publisher/worker.py"]

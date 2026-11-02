@@ -299,7 +299,7 @@ function initPage() {
   page?.dispose()
   const scope = page = createPageScope()
   theme(scope); search(scope); lightbox(scope); copyCode(scope); progress(scope)
-  hero(scope); typeHero(scope); musicSession.mount(); mega(scope); poem(scope); initLive(scope)
+  typeHero(scope); musicSession.mount(); mega(scope); poem(scope); initLive(scope)
   initEditorial(scope); initReading(scope); initMobileGuide(scope); initPlayerDock(scope)
 }
 document.addEventListener('astro:before-swap', () => {

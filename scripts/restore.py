@@ -29,7 +29,7 @@ def main():
    cmd=['docker','compose','--env-file',str(state/'secrets.env'),'-f',str(state/'compose.json')]
    subprocess.run(cmd+['up','-d','postgres'],check=True)
    for _ in range(60):
-    if subprocess.run(cmd+['exec','-T','postgres','pg_isready','-U','site','-d','site'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0:break
+    if subprocess.run(cmd+['exec','-T','postgres','pg_isready','-h','127.0.0.1','-U','site','-d','site'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0:break
     time.sleep(2)
    else:raise SystemExit('Restore database not ready')
    with (temp/'database.dump').open('rb') as f:subprocess.run(cmd+['exec','-T','postgres','pg_restore','-U','site','-d','site','--exit-on-error','--no-owner','--no-privileges'],stdin=f,check=True)

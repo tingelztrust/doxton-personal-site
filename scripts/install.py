@@ -76,7 +76,7 @@ def install(args):
     compose(state,'up','-d','postgres')
     deadline=time.monotonic()+120
     while time.monotonic()<deadline:
-        if subprocess.run(['docker','compose','--env-file',state/'secrets.env','-f',state/'compose.json','exec','-T','postgres','pg_isready','-U','site','-d','site'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0:break
+        if subprocess.run(['docker','compose','--env-file',state/'secrets.env','-f',state/'compose.json','exec','-T','postgres','pg_isready','-h','127.0.0.1','-U','site','-d','site'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0:break
         time.sleep(2)
     else:raise RuntimeError('PostgreSQL failed to become ready')
     if not (state/'initialized').exists():

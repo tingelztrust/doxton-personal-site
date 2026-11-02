@@ -25,6 +25,9 @@ def edge_compose(root,port,bind,project):
 def nginx_config(upstream,key,cms=False):
     text='''server {
  listen 80; server_name _;
+ resolver 127.0.0.11 valid=10s ipv6=off;
+ set $site_backend "UPSTREAM";
+ set $cms_backend "cms:3000";
  server_tokens off; charset utf-8; absolute_redirect off;
  root /srv/site/current; index index.html;
  client_max_body_size 256m;
@@ -33,7 +36,7 @@ def nginx_config(upstream,key,cms=False):
  add_header Referrer-Policy strict-origin-when-cross-origin always;
  location ~ /\\. { deny all; }
  location ~ ^/api/site/(config|visitor|visitor-location|music|guestbook|poem|media/[^/]+)$ {
-  proxy_pass http://UPSTREAM;
+  proxy_pass http://$site_backend;
   proxy_http_version 1.1;
   proxy_set_header Host $http_host;
   proxy_set_header X-Real-IP $remote_addr;
@@ -46,9 +49,9 @@ def nginx_config(upstream,key,cms=False):
  location /api/site/ { return 404; }
 '''.replace('UPSTREAM',upstream).replace('BRIDGEKEY',key)
     if cms:
-        text+=''' location /admin { proxy_pass http://cms:3000; proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto $scheme; proxy_read_timeout 60s; }
- location /api/ { proxy_pass http://cms:3000; proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto $scheme; proxy_read_timeout 60s; }
- location /_next/ { proxy_pass http://cms:3000; proxy_set_header Host $http_host; }
+        text+=''' location /admin { proxy_pass http://$cms_backend; proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto $scheme; proxy_read_timeout 60s; }
+ location /api/ { proxy_pass http://$cms_backend; proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto $scheme; proxy_read_timeout 60s; }
+ location /_next/ { proxy_pass http://$cms_backend; proxy_set_header Host $http_host; }
 '''
     else:text+=' location /admin { return 404; }\n location /api/ { return 404; }\n location /_next/ { return 404; }\n'
     text+=''' location /_astro/ { try_files $uri =404; add_header Cache-Control "public, max-age=31536000, immutable"; }

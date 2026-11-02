@@ -36,7 +36,7 @@ def ssh(command,data=None):
 def release():
     root=STATE/'build';shutil.rmtree(root,ignore_errors=True);root.mkdir(parents=True)
     out=root/'dist';env=os.environ.copy();env['ASTRO_TELEMETRY_DISABLED']='1'
-    p=subprocess.run(['node','/app/node_modules/astro/astro.js','build','--outDir',str(out)],cwd='/app/apps/web',env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=300)
+    p=subprocess.run(['npm','run','build','--','--outDir',str(out)],cwd='/app/apps/web',env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=300)
     if p.returncode:raise RuntimeError('构建失败，原网站未替换。\n'+p.stdout.decode(errors='replace')[-3500:])
     with tempfile.TemporaryFile() as archive:
         with tarfile.open(fileobj=archive,mode='w:gz') as tar:

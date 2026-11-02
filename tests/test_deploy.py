@@ -14,3 +14,12 @@ class Deploy(unittest.TestCase):
 
  def test_nginx_has_real_line_breaks_and_no_literal_newline_escape(self):
   text=m.nginx_config("127.0.0.1:4322","a"*64);self.assertNotIn(chr(92)+"n",text);self.assertIn("location /api/ { return 404; }",text)
+
+ def test_recommendations_reach_runtime_in_both_proxy_modes(self):
+  import re
+  for cms in [True,False]:
+   with self.subTest(cms=cms):
+    config=m.nginx_config('runtime:4322','fixture-only',cms)
+    pattern=re.search(r'location ~ (\^/api/site/[^\s]+) \{',config).group(1)
+    self.assertIsNotNone(re.fullmatch(pattern,'/api/site/music-recommendations'))
+    self.assertIsNone(re.fullmatch(pattern,'/api/site/private-admin-action'))

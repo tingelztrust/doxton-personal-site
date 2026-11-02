@@ -35,7 +35,7 @@ def nginx_config(upstream,key,cms=False):
  add_header X-Content-Type-Options nosniff always;
  add_header Referrer-Policy strict-origin-when-cross-origin always;
  location ~ /\\. { deny all; }
- location ~ ^/api/site/(config|visitor|visitor-location|music|guestbook|poem|media/[^/]+)$ {
+ location ~ ^/api/site/(config|visitor|visitor-location|music|music-recommendations|guestbook|poem|media/[^/]+)$ {
   proxy_pass http://$site_backend;
   proxy_http_version 1.1;
   proxy_set_header Host $http_host;

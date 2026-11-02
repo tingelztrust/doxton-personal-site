@@ -25,7 +25,7 @@ def edge_compose(root,port,bind,project):
 def nginx_config(upstream,key,cms=False):
     text='''server {
  listen 80; server_name _;
- server_tokens off; charset utf-8;
+ server_tokens off; charset utf-8; absolute_redirect off;
  root /srv/site/current; index index.html;
  client_max_body_size 256m;
  access_log off;
@@ -52,7 +52,7 @@ def nginx_config(upstream,key,cms=False):
 '''
     else:text+=' location /admin { return 404; }\n location /api/ { return 404; }\n location /_next/ { return 404; }\n'
     text+=''' location /_astro/ { try_files $uri =404; add_header Cache-Control "public, max-age=31536000, immutable"; }
- location / { try_files $uri $uri/ $uri.html =404; add_header Cache-Control "public, max-age=0, must-revalidate"; }
+ location / { try_files $uri/index.html $uri $uri.html =404; add_header Cache-Control "public, max-age=0, must-revalidate"; }
 }
 '''
     return text

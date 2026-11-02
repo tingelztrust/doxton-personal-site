@@ -35,7 +35,9 @@ def ssh(command,data=None):
     return result
 def release():
     root=STATE/'build';shutil.rmtree(root,ignore_errors=True);root.mkdir(parents=True)
-    out=root/'dist';env=os.environ.copy();env['ASTRO_TELEMETRY_DISABLED']='1'
+    # Astro 7 renames prerender assets; output must share the source overlay filesystem.
+    out=Path('/app/apps/web/dist');shutil.rmtree(out,ignore_errors=True)
+    env=os.environ.copy();env['ASTRO_TELEMETRY_DISABLED']='1'
     p=subprocess.run(['npm','run','build','--','--outDir',str(out)],cwd='/app/apps/web',env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=300)
     if p.returncode:raise RuntimeError('构建失败，原网站未替换。\n'+p.stdout.decode(errors='replace')[-3500:])
     with tempfile.TemporaryFile() as archive:

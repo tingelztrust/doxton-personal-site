@@ -43,10 +43,18 @@ if a.action=='seed':
  if cfg['mode']=='split':
   for path in ['/admin','/api/users','/api/posts','/api/globals/site-settings']:
    assert request(path,base=origin)[0]==404,path
- settings=api('/api/globals/site-settings');m={'records':[],'marker':'RC-TEST-'+uuid.uuid4().hex[:8],'navigation':settings.get('navigation',[])};save(m);mark=m['marker']
+ settings=api('/api/globals/site-settings')
+ code,body,_=request('/api/globals/site-settings','POST',{'brand':settings['brand']},headers={'Cookie':'payload-token='+token,'Origin':cms})
+ assert code==200,('Same-origin browser cookie authentication failed',code,body.decode(errors='replace')[:500])
+ code,_,_=request('/api/globals/site-settings','POST',{'brand':'MUST NOT SAVE'},headers={'Cookie':'payload-token='+token,'Origin':'https://attacker.invalid'})
+ assert code in [401,403],('Cross-origin cookie write accepted',code)
+ assert request('/api/users')[0] in [401,403], 'Anonymous administrator collection leaked'
+ m={'records':[],'marker':'RC-TEST-'+uuid.uuid4().hex[:8],'navigation':settings.get('navigation',[])};save(m);mark=m['marker']
  post=create(m,'posts',{'title':mark,'slug':'release-test-'+mark.lower(),'content':lexical('这是可清理的部署验收文章。'),'_status':'draft','featured':True});m['post_slug']=post['slug'];save(m)
  assert all(d['id']!=post['id'] for d in api('/api/posts')['docs']),'Draft leaked'
  api('/api/posts/'+str(post['id']),'PATCH',{'_status':'published'},True)
+ scheduled=create(m,'posts',{'title':mark+' 预约','slug':'scheduled-'+mark.lower(),'content':lexical('预约发布验收，不使用假时钟。'),'_status':'published','publishedAt':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(seconds=45)).isoformat()})
+ assert all(d['id']!=scheduled['id'] for d in api('/api/posts')['docs']),'Future content leaked before publication time'
  moment=create(m,'moments',{'title':mark+' 动态','content':'这是一条可清理的部署验收动态。','_status':'published'})
  category=create(m,'categories',{'name':'验收分类','slug':'release-category'})
  api('/api/posts/'+str(post['id']),'PATCH',{'categories':[category['id']]},True)
@@ -71,7 +79,7 @@ if a.action=='seed':
  assert not any(mark in x['message'] for x in api('/api/guestbook/public')['docs']),'Pending guestbook message leaked'
  guest=next(x for x in api('/api/guestbook',auth=True)['docs'] if mark in x['message']);m['records'].append(['guestbook',guest['id']]);save(m)
  api('/api/guestbook/'+str(guest['id']),'PATCH',{'status':'approved'},True)
- wait_text('/posts/featured',mark);wait_text('/posts/category/release-category',mark);wait_text('/pages/release-page',mark);wait_text('/', '验收入口')
+ wait_text('/posts/featured',mark);wait_text('/posts/category/release-category',mark);wait_text('/pages/release-page',mark);wait_text('/', '验收入口');wait_text('/posts/recent',mark+' 预约')
  print('PASS: defaults, removed routes, drafts, article/category/page navigation, dynamic, private media and manual guestbook workflow')
 if a.action in ['seed','assert']:
  m=json.loads(manifest.read_text());mark=m['marker'];wait_text('/posts/featured',mark)

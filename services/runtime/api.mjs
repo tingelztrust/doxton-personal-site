@@ -54,7 +54,7 @@ async function readVisitorLocationBody(req) {
     const bucket=buckets.get(key)||{n:0,until:now+60000};bucket.n++;buckets.set(key,bucket);
     if(buckets.size>10000||bucket.n>(req.method==='POST'?5:120)) {res.setHeader('Retry-After','60');fail(429,'rate_limited');}
     if(!['GET','HEAD','POST'].includes(req.method)) fail(405,'method_not_allowed');
-    if(req.method==='POST'&&!['/api/site/guestbook','/api/site/visitor-location'].includes(pathname))fail(405,'method_not_allowed');
+    if(req.method==='POST'&&!['/api/site/guestbook','/api/site/visitor-location','/api/site/music-recommendations'].includes(pathname))fail(405,'method_not_allowed');
     if(pathname==='/api/site/visitor') {
       const settings=await json(payload+'/api/globals/site-settings');if(settings.features?.visitorInfo===false)fail(404,'disabled');
       const lookup=await geoReady;
@@ -83,10 +83,26 @@ async function readVisitorLocationBody(req) {
       return send(200,{guestbook:{ready:settings.features?.guestbook===true && Boolean(process.env.GUESTBOOK_INTERNAL_KEY),siteKey:process.env.GUESTBOOK_SITE_KEY || null},features:pick(settings.features,['music','guestbook','poem','visitorInfo']),homepage:{appearance:pick(home.appearance||{},['heroVisual','typewriter'])},visitor:{v6:null}});
     }
     if(pathname==='/api/site/poem')return send(200,(await json(payload+'/api/globals/homepage')).quote||{});
+    if(pathname==='/api/site/music-recommendations') {
+      if(req.method!=='POST')fail(405,'method_not_allowed');
+      if(settings.features?.music!==true)fail(404,'disabled');
+      const scheme=trustedProxy&&['http','https'].includes(req.headers['x-forwarded-proto'])?req.headers['x-forwarded-proto']:req.socket.encrypted?'https':'http';
+      if(req.headers.origin!==`${scheme}://${req.headers.host}`||req.headers['sec-fetch-site']==='cross-site')fail(403,'same_origin_required');
+      if(req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json')fail(415,'json_required');
+      let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>4096)fail(413,'body_too_large');}
+      let body;try{body=JSON.parse(raw)}catch{fail(400,'invalid_json')}
+      const content=typeof body?.content==='string'?body.content.trim():'';
+      if(!content||[...content].length>300||/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(content))fail(400,'invalid_input');
+      if(!process.env.GUESTBOOK_INTERNAL_KEY)fail(503,'submission_unconfigured');
+      const response=await upstream(payload+'/api/music-recommendations/submit',{method:'POST',headers:{'Content-Type':'application/json','X-Guestbook-Key':process.env.GUESTBOOK_INTERNAL_KEY,'X-Guestbook-IP':ip},body:JSON.stringify({content})});
+      if(!response.ok)return send(response.status>=500?503:response.status,{error:{code:response.status===429?'try_later':'submission_rejected'}});
+      const result=await response.json();if(response.status!==202||result.received!==true)fail(502,'upstream_invalid_response');
+      return send(202,{received:true});
+    }
     if(pathname==='/api/site/music')return send(200,{tracks:(await list('music','&where[enabled][equals]=true&sort=order')).filter(d=>d.enabled===true).map(d=>({...pick(d,['id','title','artist','lyrics','playlist']),album:typeof d.album==='string'&&d.album.trim()?d.album:null,cover:mediaPath(d.cover),src:mediaPath(d.audio)||safeURL(d.audioURL)}))});
     if(pathname==='/api/site/guestbook'&&req.method!=='POST') {
       const data=await json(payload+'/api/guestbook/public',true);
-      const docs=(data.docs||[]).map(d=>pick(d,['id','name','message','place','createdAt']));
+      const docs=(data.docs||[]).map(d=>({...pick(d,['id','name','message','place','createdAt']),...(d.pinned===true?{pinned:true}:{}),...(d.featured===true?{featured:true}:{})}));
       return send(200,{docs});
     }
     if(pathname==='/api/site/guestbook') {

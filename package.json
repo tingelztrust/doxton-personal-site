@@ -7,7 +7,7 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "node --test tests/*.test.mjs services/runtime/*.test.mjs && node --import=tsx/esm tests/ui-bootstrap.integration.mjs",
+    "test": "node --import=tsx/esm --test tests/*.test.mjs services/runtime/*.test.mjs && node --import=tsx/esm tests/ui-bootstrap.integration.mjs",
     "build:cms": "npm run generate:importmap -w @personal-site/cms && npm run generate:types -w @personal-site/cms && npm run build -w @personal-site/cms"
   },
   "dependencies": {

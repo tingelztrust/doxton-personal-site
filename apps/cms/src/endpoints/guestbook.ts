@@ -101,9 +101,9 @@ export const guestbookEndpoints: Endpoint[] = [
           overrideAccess: true,
           depth: 0,
           limit: 50,
-          sort: '-createdAt',
+          sort: ['-pinned','-featured','-createdAt'],
           where: { status: { equals: 'approved' } },
-          select: { name: true, message: true, place: true, createdAt: true } as never,
+          select: { name: true, message: true, place: true, pinned:true, featured:true, createdAt: true } as never,
         })
         return json({
           docs: result.docs.map((row) => {
@@ -111,10 +111,12 @@ export const guestbookEndpoints: Endpoint[] = [
               id: string | number
               name: string
               message: string
+              pinned?: boolean
+              featured?: boolean
               place?: string
               createdAt: string
             }
-            return { id: doc.id, name: doc.name, message: doc.message, place: doc.place || null, createdAt: doc.createdAt }
+            return { ...(doc.pinned===true?{pinned:true}:{}),...(doc.featured===true?{featured:true}:{}),id: doc.id, name: doc.name, message: doc.message, place: doc.place || null, createdAt: doc.createdAt }
           }),
         })
       } catch {

@@ -1,3 +1,4 @@
+import {initMusicRecommendations} from '../lib/music-recommendations.mjs'
 import { initLive } from './live'
 import { createPageScope } from '../lib/page-lifecycle.mjs'
 import { safeURL, escapeHTML } from '../lib/live-data.mjs'
@@ -104,41 +105,11 @@ function progress(scope: PageScope) {
 
 
 
-function mega(scope: PageScope) {
-  const head = document.querySelector('[data-masthead]')
-  const veil = document.querySelector<HTMLElement>('[data-nav-veil]')
-  const panel = document.querySelector('[data-mega]')
-  const triggers = [...document.querySelectorAll('[data-mega-trigger]')]
-  const toggle = document.querySelector('[data-nav-toggle]')
-  const desktop = () => matchMedia('(hover: hover) and (pointer: fine) and (min-width: 861px)').matches
-  let timer = 0
-  const close = () => {
-    head?.classList.remove('mega-open', 'menu-open')
-    if (veil) veil.hidden = true
-    toggle?.setAttribute('aria-expanded', 'false')
-  }
-  const open = () => {
-    head?.classList.add('mega-open')
-    if (desktop() && veil) veil.hidden = false
-  }
-  const linger = () => { if (desktop()) { clearTimeout(timer); open() } }
-  const leave = () => { if (desktop()) { clearTimeout(timer); timer = scope.timeout(close, 90) } }
-  triggers.forEach((el) => {
-    scope.listen(el, 'mouseenter', linger)
-    scope.listen(el, 'mouseleave', leave)
-  })
-  scope.listen(panel, 'mouseenter', linger)
-  scope.listen(panel, 'mouseleave', leave)
-  scope.listen(veil, 'click', close)
-  scope.listen(toggle, 'click', () => {
-    const openMenu = !head?.classList.contains('menu-open')
-    if (!openMenu) close()
-    else {
-      head?.classList.add('menu-open', 'mega-open')
-      toggle?.setAttribute('aria-expanded', 'true')
-    }
-  })
-  scope.listen(document, 'keydown', (e: KeyboardEvent) => { if (e.key === 'Escape') close() })
+function menu(scope: PageScope) {
+ const head=document.querySelector('[data-masthead]'),toggle=document.querySelector('[data-nav-toggle]')
+ const close=()=>{head?.classList.remove('menu-open');toggle?.setAttribute('aria-expanded','false')}
+ scope.listen(toggle,'click',()=>{const open=!head?.classList.contains('menu-open');head?.classList.toggle('menu-open',open);toggle?.setAttribute('aria-expanded',String(open))})
+ scope.listen(document,'keydown',(e:KeyboardEvent)=>{if(e.key==='Escape')close()})
 }
 
 let heroTypeGen = 0
@@ -299,8 +270,8 @@ function initPage() {
   page?.dispose()
   const scope = page = createPageScope()
   theme(scope); search(scope); lightbox(scope); copyCode(scope); progress(scope)
-  typeHero(scope); musicSession.mount(); mega(scope); poem(scope); initLive(scope)
-  initEditorial(scope); initReading(scope); initMobileGuide(scope); initPlayerDock(scope)
+  typeHero(scope); musicSession.mount(); menu(scope); poem(scope); initLive(scope)
+  initMusicRecommendations(scope); initEditorial(scope); initReading(scope); initMobileGuide(scope); initPlayerDock(scope)
 }
 document.addEventListener('astro:before-swap', () => {
   page?.dispose()

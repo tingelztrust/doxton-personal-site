@@ -80,11 +80,15 @@ export async function refreshGuestbook(document, fetcher=globalThis.fetch, {sign
     const data=await response.json();
     if(signal?.aborted)return;
     if(!Array.isArray(data.docs))throw new Error('invalid_list');
+    const ordered=[...data.docs].sort((a,b)=>Number(b.pinned===true)-Number(a.pinned===true)||Number(b.featured===true)-Number(a.featured===true)||new Date(b.createdAt)-new Date(a.createdAt));
     for(const list of lists) {
+      const mode=list.dataset.guestbookList;
+      const entries=ordered.filter(item=>mode==='featured'?item.pinned===true||item.featured===true:mode==='recent'?item.pinned!==true&&item.featured!==true:true);
       const fragment=document.createDocumentFragment();
       const limit=Number(list.dataset.limit)||100;
-      for(const item of data.docs.slice(0,limit)) {
+      for(const item of entries.slice(0,limit)) {
         const article=text(document,'article','','guestbook-entry');
+        if(item.pinned===true||item.featured===true)article.append(text(document,'strong',item.pinned===true?'置顶':'精选','guestbook-badge'));
         const user=text(document,'p','');
         user.append(document.createTextNode('用户：'),text(document,'span',item.name));
         const body=text(document,'p','');body.style.whiteSpace='pre-wrap';
@@ -101,7 +105,7 @@ export async function refreshGuestbook(document, fetcher=globalThis.fetch, {sign
         }
         article.append(user,body,meta);fragment.append(article);
       }
-      if(!data.docs.length)fragment.append(text(document,'p','还没有公开留言。第一条回响，留给你。','empty'));
+      if(!entries.length)fragment.append(text(document,'p',mode==='featured'?'还没有精选留言。':mode==='recent'?'还没有更多公开留言。':'还没有公开留言。第一条回响，留给你。','empty'));
       list.replaceChildren(fragment);
     }
   } catch {

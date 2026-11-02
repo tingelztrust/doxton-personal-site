@@ -1,4 +1,5 @@
 ---
+import MusicRecommendation from '../components/MusicRecommendation.astro'
 import Base from '../layouts/Base.astro'
 import { loadSite } from '../lib/site'
 import { mediaURL } from '../lib/payload'
@@ -8,7 +9,7 @@ if (!featuresOf(site).music) return Astro.redirect('/404')
 ---
 <Base site={site} title="音乐" path="/music">
   <section class="music-room">
-    <header class="music-heading"><div><h1>音乐</h1><p>选一首，慢慢听。</p></div><span data-music-count>{site.music.length} 首</span></header>
+    <header class="music-heading"><div><h1>音乐</h1><p>选一首，慢慢听。默认单曲循环。</p></div><span data-music-count>{site.music.length} 首</span></header>
     <div data-music-library>
       {site.music.length === 0 && <p class="empty">还没有公开曲目。</p>}
       {site.music.map((t, i) => (
@@ -22,5 +23,5 @@ if (!featuresOf(site).music) return Astro.redirect('/404')
     </div>
     <noscript>播放需要启用 JavaScript。</noscript>
   </section>
-
+  <MusicRecommendation />
 </Base>

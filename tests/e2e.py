@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # Test records are synthetic, explicitly marked, and tracked for cleanup.
+import http.cookies
 import argparse,datetime,io,json,math,struct,time,urllib.request,urllib.error,uuid,wave
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('action',choices=['seed','assert','cleanup']);p.add_argument('--checkout',default='.');p.add_argument('--manifest');a=p.parse_args();root=Path(a.checkout).resolve();state=root/'.site';cfg=json.loads((state/'settings.json').read_text());origin=cfg['origin'];cms=cfg['admin_url'];manifest=Path(a.manifest) if a.manifest else state/'e2e-manifest.json'
-access=dict(x.split('：',1) for x in (state/'access.txt').read_text().splitlines() if '：' in x);token=None
+access=dict(x.split('：',1) for x in (state/'access.txt').read_text().splitlines() if '：' in x);token=None;session_cookie=None
 
 def request(path,method='GET',data=None,auth=False,base=None,headers=None):
  h={'Accept':'application/json',**(headers or {})}
@@ -19,8 +20,9 @@ def api(path,method='GET',data=None,auth=False):
  if code not in [200,201]:raise RuntimeError(f'{method} {path} returned {code}: '+body.decode(errors='replace')[:900])
  return json.loads(body)
 def login():
- global token
- d=api('/api/users/login','POST',{'email':access['邮箱'],'password':access['初始密码']});token=d['token']
+ global token,session_cookie
+ code,body,headers=request('/api/users/login','POST',{'email':access['邮箱'],'password':access['初始密码']});assert code==200
+ d=json.loads(body);token=d['token'];cookies=http.cookies.SimpleCookie();cookies.load(headers.get('Set-Cookie',''));session_cookie=next(k+'='+v.value for k,v in cookies.items() if k.endswith('-token'))
 def save(m):manifest.write_text(json.dumps(m,ensure_ascii=False,indent=2));manifest.chmod(0o600)
 def wait_text(path,text,present=True):
  deadline=time.monotonic()+240
@@ -44,9 +46,9 @@ if a.action=='seed':
   for path in ['/admin','/api/users','/api/posts','/api/globals/site-settings']:
    assert request(path,base=origin)[0]==404,path
  settings=api('/api/globals/site-settings')
- code,body,_=request('/api/globals/site-settings','POST',{'brand':settings['brand']},headers={'Cookie':'payload-token='+token,'Origin':cms})
+ code,body,_=request('/api/globals/site-settings','POST',{'brand':settings['brand']},headers={'Cookie':session_cookie,'Origin':cms})
  assert code==200,('Same-origin browser cookie authentication failed',code,body.decode(errors='replace')[:500])
- code,_,_=request('/api/globals/site-settings','POST',{'brand':settings['brand']},headers={'Cookie':'payload-token='+token,'Origin':'https://attacker.invalid'})
+ code,_,_=request('/api/globals/site-settings','POST',{'brand':settings['brand']},headers={'Cookie':session_cookie,'Origin':'https://attacker.invalid'})
  assert code in [401,403],('Cross-origin cookie write accepted',code)
  assert request('/api/users')[0] in [401,403], 'Anonymous administrator collection leaked'
  m={'records':[],'marker':'RC-TEST-'+uuid.uuid4().hex[:8],'navigation':settings.get('navigation',[])};save(m);mark=m['marker']
@@ -78,7 +80,21 @@ if a.action=='seed':
  assert code==202,(code,body.decode(errors='replace'));assert json.loads(body)['status']=='pending','Default moderation must be manual'
  assert not any(mark in x['message'] for x in api('/api/guestbook/public')['docs']),'Pending guestbook message leaked'
  guest=next(x for x in api('/api/guestbook',auth=True)['docs'] if mark in x['message']);m['records'].append(['guestbook',guest['id']]);save(m)
+ api('/api/guestbook/'+str(guest['id']),'PATCH',{'status':'approved','pinned':True,'featured':True},True)
+ docs=json.loads(request('/api/site/guestbook',base=origin)[1])['docs'];curated=next(x for x in docs if x['id']==guest['id']);assert curated.get('pinned') is True and curated.get('featured') is True
+ api('/api/guestbook/'+str(guest['id']),'PATCH',{'status':'pending'},True)
+ assert not any(x['id']==guest['id'] for x in json.loads(request('/api/site/guestbook',base=origin)[1])['docs']),'Unapproved pinned message leaked'
  api('/api/guestbook/'+str(guest['id']),'PATCH',{'status':'approved'},True)
+ code,body,_=request('/api/site/music-recommendations','POST',{'content':mark+' 访客荐歌验收'},base=origin,headers={'Origin':origin});assert code==202,(code,body)
+ assert json.loads(body)=={'received':True}
+ rec=next(x for x in api('/api/music-recommendations',auth=True)['docs'] if mark in x['content']);m['records'].append(['music-recommendations',rec['id']]);save(m)
+ assert request('/api/music-recommendations')[0] in [401,403],'Private recommendations leaked'
+ assert request('/api/site/music-recommendations',base=origin)[0]==405
+ code,_,_=request('/api/site/music-recommendations','POST',{'content':mark+' 重复发送'},base=origin,headers={'Origin':origin});assert code==429,'Persistent recommendation cooldown failed'
+ assert request('/license',base=origin)[0]==200
+ for path in ['/','/posts/recent','/moments','/guestbook','/music']:
+  code,body,_=request(path,base=origin);assert code==200 and b'href="/license"' in body,(path,'License footer missing')
+ print('PASS: pinned/featured moderation withdrawal, private recommendation persistence, anonymous denial, persistent cooldown and license entries')
  wait_text('/posts/featured',mark);wait_text('/posts/category/release-category',mark);wait_text('/pages/release-page',mark);wait_text('/', '验收入口');wait_text('/posts/recent',mark+' 预约')
  print('PASS: defaults, removed routes, drafts, article/category/page navigation, dynamic, private media and manual guestbook workflow')
 if a.action in ['seed','assert']:

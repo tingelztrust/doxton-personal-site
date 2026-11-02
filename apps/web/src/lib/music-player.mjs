@@ -39,6 +39,7 @@ export function bindMusicPlayer(root, tracks, library = null, options = {}) {
   const get = name => root.querySelector(`[data-music-${name}]`)
   const firstAudio=get('audio'), play=get('play'), title=get('title'), artist=get('artist'), seek=get('seek'), volume=get('vol'), full=get('full'), toggle=get('toggle'), error=get('error'), time=get('time')
   if (!firstAudio) return
+  firstAudio.loop=true
   // NOTE: status text is written via root.querySelector on every state()
   // change (not via a cached `status` const) so the bundler cannot
   // tree-shake the status strings out of the production chunk.
@@ -48,6 +49,7 @@ export function bindMusicPlayer(root, tracks, library = null, options = {}) {
   try {
     if (typeof document !== 'undefined' && document.createElement) {
       spare=document.createElement('audio')
+      spare.loop=true
       spare.preload='auto'
       try { spare.volume=0.8 } catch {}
     }
@@ -86,7 +88,8 @@ export function bindMusicPlayer(root, tracks, library = null, options = {}) {
     try {
       if(!sameSrc(spare.src || spare.getAttribute?.('src'), next.src)){
         spare.src=next.src
-        spare.preload='auto'
+        spare.loop=true
+      spare.preload='auto'
         try { spare.load?.() } catch {}
       }
       try { spare.volume=active.volume ?? 0.8 } catch {}
@@ -163,10 +166,9 @@ export function bindMusicPlayer(root, tracks, library = null, options = {}) {
     return null
   }
   const onEnded = async () => {
-    if(!tracks.length)return
-    if(userPaused){index=(index+1)%tracks.length;load();return}
-    const fast=await fastAdvance()
-    if(fast===null)change(1,true)
+    if(!tracks.length||userPaused)return
+    try {active.currentTime=0}catch{}
+    await start()
   }
   const change = (delta, autoplay=wanted) => {if(!tracks.length)return;index=(index+delta+tracks.length)%tracks.length;load();if(autoplay && !userPaused)void start()}
   const onGesture = (event) => {

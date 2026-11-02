@@ -4,7 +4,7 @@ import { siteNav } from '../lib/nav'
 
 interface Props { brand: string; path: string; site: Site }
 const { brand, path, site } = Astro.props
-const { top, columns } = siteNav(site)
+const { top } = siteNav(site)
 const headerTitle = site.settings.headerTitle || `${brand} `
 
 function current(url: string) {
@@ -20,7 +20,7 @@ function current(url: string) {
     <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-label="打开菜单">菜单</button>
     <nav class="primary-nav" data-primary-nav aria-label="主导航">
       {top.map((item) => (
-        <a class="nav-link" href={item.href} data-mega-trigger={item.mega ? '' : undefined} aria-current={current(item.href) ? 'page' : undefined}>{item.label}</a>
+        <a class="nav-link" href={item.href} aria-current={current(item.href) ? 'page' : undefined}>{item.label}</a>
       ))}
     </nav>
     <div class="tools">
@@ -30,19 +30,4 @@ function current(url: string) {
       <button class="icon-btn" type="button" data-theme-toggle aria-label="切换主题">◐</button>
     </div>
   </div>
-  {columns.length > 0 && (
-    <div class="mega" data-mega>
-      <div class="wrap mega-grid">
-        {columns.map((col) => (
-          <div class="mega-col">
-            <a class="mega-title" href={col.href}>{col.title}</a>
-            {col.links.map((link) => (
-              <a class="mega-link" href={link.href} target={link.external ? '_blank' : undefined} rel={link.external ? 'noopener noreferrer' : undefined}>{link.label}</a>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  )}
 </header>
-<div class="nav-veil" data-nav-veil hidden></div>

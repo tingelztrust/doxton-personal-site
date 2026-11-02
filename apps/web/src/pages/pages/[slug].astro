@@ -1,4 +1,6 @@
 ---
+import LicenseNotice from '../../components/LicenseNotice.astro'
+import ReadingSize from '../../components/ReadingSize.astro'
 import Base from '../../layouts/Base.astro'
 import { loadSite } from '../../lib/site'
 import { renderLexical } from '../../lib/lexical'
@@ -19,7 +21,9 @@ if (!page) throw new Error('missing page')
     <div class="prose">
       <h1>{page.title}</h1>
       {page.excerpt && <p class="lede">{page.excerpt}</p>}
-      <div set:html={renderLexical(page.content)} />
+      <ReadingSize />
+      <div data-reading-body set:html={renderLexical(page.content)} />
     </div>
+    <LicenseNotice />
   </article>
 </Base>

@@ -28,9 +28,9 @@ const payload = tracks.map((t) => ({ title:t.title, artist:t.artist, album:(t as
   <div data-music-full id="music-controls" hidden>
 
     <div class="record-progress"><input data-music-seek aria-label="播放进度" type="range" min="0" max="100" step="0.1" value="0" /><span data-music-time>0:00 / 0:00</span></div>
-    <div class="record-controls"><button type="button" class="music-control" data-music-prev aria-label="上一首">⏮</button><button type="button" class="music-control" data-music-next aria-label="下一首">⏭</button><label class="record-volume">音量<input data-music-vol type="range" min="0" max="1" step="0.01" value="0.8" aria-label="音量" /></label><a href="/music">歌单</a></div>
+    <div class="record-controls"><button type="button" class="music-control" data-music-prev aria-label="上一首">⏮</button><button type="button" class="music-control" data-music-next aria-label="下一首">⏭</button><label class="record-volume">音量<input data-music-vol type="range" min="0" max="1" step="0.01" value="0.8" aria-label="音量" /></label><span title="当前曲目结束后重新播放">单曲循环</span><a href="/music">歌单 / 荐歌</a></div>
   </div>
   <p data-music-sync role="status" aria-live="polite"></p>
   <p data-music-error role="status" aria-live="polite"></p>
-  <audio data-music-audio preload="none"></audio>
+  <audio data-music-audio loop preload="none"></audio>
 </aside>

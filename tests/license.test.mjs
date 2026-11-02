@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';
+test('every deployment has an editable license page and a global footer entry',()=>{assert.ok(existsSync('apps/web/src/pages/license.astro'),'Standalone license page must exist');assert.match(readFileSync('apps/web/src/components/Footer.astro','utf8'),/href="\/license"/);assert.match(readFileSync('apps/cms/src/payload.config.ts','utf8'),/globals:\[Homepage,SiteSettings,License\]/);assert.match(readFileSync('services/publisher/worker.py','utf8'),/'license'/)})

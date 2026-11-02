@@ -82,6 +82,19 @@ export function initReading(scope,root=document,host=window) {
   const output=root.querySelector('[data-reading-percent]')
   const progress=root.querySelector('[data-reading-progress]')
   if(!body) return
+  const size=root.querySelector('[data-reading-size]'),sizeValue=root.querySelector('[data-reading-size-value]')
+  if(size){
+    const apply=(value,persist=false)=>{
+      const n=Number(value),px=Number.isFinite(n)&&n>=14&&n<=26?Math.round(n):18
+      body.style.fontSize=px+'px';size.value=String(px)
+      if(sizeValue)sizeValue.textContent=px+' px'
+      if(persist)try{host.localStorage.setItem('ps-reading-size',String(px))}catch{}
+    }
+    let saved;try{saved=host.localStorage.getItem('ps-reading-size')}catch{}
+    apply(saved)
+    scope.listen(size,'input',()=>apply(size.value,true))
+    scope.listen(root.querySelector('[data-reading-size-reset]'),'click',()=>apply(18,true))
+  }
   const headings=[...body.querySelectorAll('h1[id],h2[id],h3[id],h4[id]')]
   let pending=false
   const paint=()=>{

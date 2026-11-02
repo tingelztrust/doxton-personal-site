@@ -19,9 +19,11 @@ import {Categories} from './collections/Categories'
 import {Tags} from './collections/Tags'
 import {SocialLinks} from './collections/SocialLinks'
 import {Music} from './collections/Extras'
+import {MusicRecommendations} from './collections/MusicRecommendations'
 import {Guestbook,GuestbookLimits} from './collections/Guestbook'
 import {Homepage} from './globals/Homepage'
 import {SiteSettings} from './globals/SiteSettings'
+import {License} from './globals/License'
 import {publisherStatus,publisherRetry,publisherRollback} from './endpoints/publisher'
 import {contentPreview} from './endpoints/contentPreview'
 const dirname=path.dirname(fileURLToPath(import.meta.url))
@@ -31,8 +33,8 @@ export default buildConfig({
  serverURL:'',cors:[process.env.SITE_ORIGIN||'http://localhost:8080',process.env.PAYLOAD_PUBLIC_URL||'http://localhost:8080'],csrf:[process.env.PAYLOAD_PUBLIC_URL||'http://localhost:8080'],
  i18n:{fallbackLanguage:'zh',supportedLanguages:{zh,en}},
  admin:{user:Users.slug,meta:{titleSuffix:' · 网站内容管理'},importMap:{baseDir:dirname},components:{Nav:'/components/OrderedNav#OrderedNav',views:{dashboard:{Component:'/components/Dashboard#Dashboard'}}}},
- collections:[slug(Posts),Moments,Music,slug(Pages),slug(Categories),slug(Tags),Media,Guestbook,GuestbookLimits,SocialLinks,Users].map(c=>organizeCollection(enhanceCollection(c))),
- globals:[Homepage,SiteSettings].map(g=>({...g,fields:enhanceMediaFields(g.fields)})),
+ collections:[slug(Posts),Moments,Music,slug(Pages),slug(Categories),slug(Tags),Media,Guestbook,MusicRecommendations,GuestbookLimits,SocialLinks,Users].map(c=>organizeCollection(enhanceCollection(c))),
+ globals:[Homepage,SiteSettings,License].map(g=>({...g,fields:enhanceMediaFields(g.fields)})),
  endpoints:[contentPreview,publisherStatus,publisherRetry,publisherRollback,{path:'/open-site',method:'get',handler:async(req)=>{if(req.user?.collection!=='users')return Response.json({error:'Unauthorized'},{status:401});const p=new URL(req.url!).searchParams.get('path')||'/';if(!/^\/(?!\/)(?:posts(?:\/[^?#]*)?|pages\/[^?#]+|moments|music|guestbook)?$/.test(p))return Response.json({error:'Invalid path'},{status:400});return Response.redirect(new URL(p,process.env.SITE_ORIGIN||'http://localhost:8080'),302)}}],
  editor:lexicalEditor({features:({defaultFeatures})=>[...defaultFeatures,FixedToolbarFeature(),BlocksFeature({blocks:[CodeBlock(),{slug:'notice',labels:{singular:'提示框',plural:'提示框'},fields:[{name:'style',type:'select',defaultValue:'info',options:[{label:'说明',value:'info'},{label:'注意',value:'warning'}]},{name:'message',type:'textarea',label:'内容',required:true}]}]})]}),
  secret:process.env.PAYLOAD_SECRET||'',

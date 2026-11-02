@@ -3,8 +3,11 @@ import argparse,getpass,json,os,re,secrets,shlex,socket,subprocess,sys,time,urll
 from pathlib import Path
 from urllib.parse import urlsplit
 from deployment import make_compose,nginx_config
+from migrations import migrate_schema
 ROOT=Path(__file__).resolve().parents[1]
-IMAGE='personal-site:0.1.0-rc.1'
+IMAGE='personal-site:0.1.0-rc.2'
+DEFAULT_ADMIN_EMAIL='admin@example.com'
+DEFAULT_ADMIN_PASSWORD='admin'
 def run(args,**kw):return subprocess.run([str(x) for x in args],check=True,**kw)
 def private(path,text):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -25,7 +28,7 @@ def wait_site(url,timeout=420):
 def install(args):
     state=ROOT/'.site';state.mkdir(mode=0o700,exist_ok=True);state.chmod(0o700)
     if (state/'settings.json').exists():
-        c=json.loads((state/'settings.json').read_text());print('Existing installation: configuration and content preserved.')
+        c=json.loads((state/'settings.json').read_text());c['image']=IMAGE;private(state/'settings.json',json.dumps(c,ensure_ascii=False,indent=2));print('Existing installation: configuration and content preserved; source release image selected.')
     else:
         mode=args.mode or ('split' if input('部署方式：1 单机整合 / 2 双端隔离 [1]：').strip()=='2' else 'single')
         origin=args.url or input('网站访问地址（例如 http://服务器IP:8080）：').strip()
@@ -57,9 +60,10 @@ def install(args):
             finally:
                 subprocess.run([*ssh,'-O','exit',edge],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
-        email=args.email or input('管理员邮箱：').strip()
+        email=args.email or DEFAULT_ADMIN_EMAIL
         if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',email):raise ValueError('A valid administrator email is required')
-        password=secrets.token_urlsafe(24)
+        password=getpass.getpass('管理员密码：') if args.prompt_password else DEFAULT_ADMIN_PASSWORD
+        if not password or any(c in password for c in '\r\n'):raise ValueError('Administrator password must be non-empty and single-line')
         private(state/'init.env','INIT_ADMIN_EMAIL='+email+'\nINIT_ADMIN_PASSWORD='+password+'\nINIT_SITE_NAME=我的网站\nINIT_EMPTY_DATABASE=1\n')
         private(state/'access.txt','网站：'+origin+'\n后台：'+c['admin_url']+'/admin\n邮箱：'+email+'\n初始密码：'+password+'\n首次登录后请修改密码。此文件不可分享或提交。\n')
         private(state/'settings.json',json.dumps(c,ensure_ascii=False,indent=2))
@@ -81,12 +85,10 @@ def install(args):
         if subprocess.run(['docker','compose','--env-file',state/'secrets.env','-f',state/'compose.json','exec','-T','postgres','pg_isready','-h','127.0.0.1','-U','site','-d','site'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0:break
         time.sleep(2)
     else:raise RuntimeError('PostgreSQL failed to become ready')
+    migrate_schema(state,compose,ROOT)
     if not (state/'initialized').exists():
         if not (state/'init.env').exists():raise RuntimeError('Missing first-run state; refuse to overwrite existing content')
-        # Payload deliberately refuses schema push in production. Enable it only for a proven empty first-run database.
-        tables=subprocess.check_output(['docker','compose','--env-file',state/'secrets.env','-f',state/'compose.json','exec','-T','postgres','psql','-U','site','-d','site','-Atc',"SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"],text=True).strip()
-        first_schema=['-e','NODE_ENV=development'] if tables=='0' else ['-e','INIT_EMPTY_DATABASE=0']
-        compose(state,'run','--rm','--no-deps','--env-from-file',state/'init.env',*first_schema,'cms','node','--import=tsx/esm','/app/scripts/init.ts')
+        compose(state,'run','--rm','--no-deps','--env-from-file',state/'init.env','-e','INIT_EMPTY_DATABASE=0','cms','node','--import=tsx/esm','/app/scripts/init.ts')
         (state/'initialized').write_text('initialized\n');(state/'init.env').unlink()
     compose(state,'up','-d','--wait','--wait-timeout','360')
     # Existing bind-mounted config changes do not trigger Compose recreation.
@@ -97,7 +99,7 @@ def install(args):
     print('网站：'+c['origin']);print('后台：'+c['admin_url']+'/admin');print('管理员初始凭据仅存于 '+str(state/'access.txt'))
 def main():
     p=argparse.ArgumentParser(description='Personal site one-stop installer (private HTTP verification release)')
-    p.add_argument('--mode',choices=['single','split']);p.add_argument('--url');p.add_argument('--project');p.add_argument('--port',type=int);p.add_argument('--bind');p.add_argument('--admin-host');p.add_argument('--email');p.add_argument('--edge');p.add_argument('--edge-bind');p.add_argument('--bridge-host');p.add_argument('--bridge-port',type=int,default=4322);p.add_argument('--rebuild',action='store_true')
+    p.add_argument('--mode',choices=['single','split']);p.add_argument('--url');p.add_argument('--project');p.add_argument('--port',type=int);p.add_argument('--bind');p.add_argument('--admin-host');p.add_argument('--email');p.add_argument('--prompt-password',action='store_true');p.add_argument('--edge');p.add_argument('--edge-bind');p.add_argument('--bridge-host');p.add_argument('--bridge-port',type=int,default=4322);p.add_argument('--rebuild',action='store_true')
     args=p.parse_args()
     try:install(args)
     except (ValueError,RuntimeError,subprocess.CalledProcessError) as e:print('安装未完成：'+str(e),file=sys.stderr);raise SystemExit(1)

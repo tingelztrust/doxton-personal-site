@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro'
+import {loadSite} from '../lib/site'
+import {getGlobalMaybe} from '../lib/payload'
+import { collectHeadings, renderLexical } from '../lib/lexical'
+import {sourceLicense} from '../../../../packages/contracts/license.mjs'
+const site=await loadSite()
+const license=await getGlobalMaybe<any>('license')
+const title=license?.title||'开源协议与内容授权'
+---
+<Base site={site} title={title} path="/license"><section class="section" style="border:0"><header class="page-head"><p class="eyebrow">OPEN SOURCE</p><h1>{title}</h1></header><div class="prose"><p>{license?.intro||'本项目源码以 MIT License 开源，分发时须保留版权及许可声明。'}</p><h2>MIT License · 源码许可</h2><pre class="license-text">{sourceLicense}</pre><h2>内容与第三方素材</h2><p>{license?.contentNotice||'MIT 仅覆盖项目源码。文章、访客留言、图片、音乐及第三方素材版权归各自权利人所有；使用请先取得相应授权。'}</p>{license?.content&&<div set:html={renderLexical(license.content)} />}</div></section></Base>
+<style>.license-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;line-height:1.8;padding:1rem;border:1px solid var(--line)}</style>

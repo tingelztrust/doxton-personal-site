@@ -22,7 +22,7 @@ export const SiteSettings:GlobalConfig={slug:'site-settings',label:'网站设置
  {name:'logo',type:'upload',relationTo:'media',label:'头像 / 标志'},
  {name:'favicon',type:'upload',relationTo:'media',label:'网站图标'}]},
  {label:'导航与页脚',fields:[
- {name:'navigation',type:'array',label:'导航与子菜单',maxRows:12,defaultValue:defaultNavigation,admin:{description:'拖动排序；选择分类或页面即可生成链接，无需填写代码。空列表表示不显示导航。'},fields:[...menuFields,{name: 'children',type:'array',label:'子菜单',maxRows:16,fields:menuFields.map(x=>({...x}))}]},
+ {name:'navigation',type:'array',label:'主导航（直接入口）',maxRows:12,defaultValue:defaultNavigation,admin:{description:'默认四个直接入口，不显示下拉；原子菜单仅保留兼容数据。'},fields:[...menuFields,{name: 'children',type:'array',admin:{hidden:true},fields:menuFields.map(x=>({...x}))}]},
  {name:'footerText',type:'textarea',label:'页脚 / 备案说明',defaultValue:'记录与分享'},
  {name:'footerLinks',type:'array',label:'页脚链接',maxRows:12,fields:links}]},
  {label:'悬浮栏',fields:[

@@ -1,4 +1,6 @@
 ---
+import LicenseNotice from '../../components/LicenseNotice.astro'
+import ReadingSize from '../../components/ReadingSize.astro'
 import Base from '../../layouts/Base.astro'
 import { loadSite } from '../../lib/site'
 import { formatDate } from '../../lib/format'
@@ -37,6 +39,7 @@ const related=(post.relatedPosts||[]).filter(r=>r.slug&&r.slug!==post.slug).slic
         {post.updatedAt && post.updatedAt!==post.publishedAt && <p class="entry-meta">更新于 {formatDate(post.updatedAt)}</p>}
         <div class="entry-meta">{(post.tags||[]).map(t=><a href={`/posts/tag/${t.slug}`}>#{t.name}</a>)}</div>
       </header>
+      <ReadingSize />
       <div class="prose reading-body" data-reading-body>
         {post.cover && mediaURL(post.cover) && <figure><img src={mediaURL(post.cover)!} alt={post.cover.alt||post.title}/><figcaption>{post.cover.caption}</figcaption></figure>}
         <div set:html={html}/>
@@ -46,6 +49,7 @@ const related=(post.relatedPosts||[]).filter(r=>r.slug&&r.slug!==post.slug).slic
         {next ? <a href={`/posts/${next.slug}`}><small>更新一篇 →</small>{next.title}</a> : <a href="/posts"><small>继续探索</small>回到全部文章 ↗</a>}
       </nav>
       {related.length>0 && <section class="prose"><h2>接着读</h2>{related.map(r=><p><a href={`/posts/${r.slug}`}>{r.title}</a></p>)}</section>}
+      <LicenseNotice />
     </article>
     <aside class="reading-aside" id="quick-guide" aria-label="左侧悬浮阅读目录">
       <a class="reading-breadcrumb" href="/posts">← 文章归档</a>

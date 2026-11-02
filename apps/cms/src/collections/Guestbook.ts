@@ -10,11 +10,13 @@ export const Guestbook: CollectionConfig = {
   admin: {
     group: '动态反馈',
     useAsTitle: 'name',
-    defaultColumns: ['name', 'message', 'status', 'ip', 'createdAt'],
-    description: '访客提交后默认待人工审核，管理员将状态改为已通过才会公开；完整 IP 仅管理员可见。',
+    defaultColumns: ['name', 'message', 'status', 'pinned', 'featured', 'ip', 'createdAt'],
+    description: '访客提交后默认待人工审核，管理员将状态改为已通过才会公开；完整 IP 仅管理员可见。审核通过后可标记精选或置顶；撤回审核后立即从前台移除。',
   },
   access: { create: deny, read: admin, update: admin, delete: admin },
   fields: [
+    { name:'pinned',label:'置顶',type:'checkbox',defaultValue:false,index:true },
+    { name:'featured',label:'加入精选区',type:'checkbox',defaultValue:false,index:true },
     { name: 'name', label: '称呼', type: 'text', required: true, maxLength: 40 },
     { name: 'message', label: '留言（纯文本）', type: 'textarea', required: true, maxLength: 2000 },
     {

@@ -17,7 +17,7 @@ def get(path):
         return json.load(response)
 def snapshot():
     result={}
-    for slug in ('site-settings','homepage'):result['global:'+slug]=get('/api/globals/'+slug+'?depth=2')
+    for slug in ('site-settings','homepage','license'):result['global:'+slug]=get('/api/globals/'+slug+'?depth=2')
     for slug in ('posts','moments','pages','categories','tags','social-links','music','media'):
         result[slug]=[]
         for page in range(1,51):

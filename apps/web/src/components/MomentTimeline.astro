@@ -1,0 +1,27 @@
+---
+import {groupByYear,dateParts} from '../lib/editorial.mjs'
+import {momentAnchor,momentHref,momentExcerpt,tagsForMoment,momentTagHref} from '../lib/moments.mjs'
+import {mediaURL,type Moment} from '../lib/payload'
+interface Props { moments: Moment[]; compact?: boolean; idPrefix?: string }
+const {moments,compact=false,idPrefix='moments-year'}=Astro.props
+const groups=groupByYear(moments)
+---
+<div class="timeline-panel moment-timeline">
+ {groups.length===0 && <div class="archive-empty"><h2>还没有公开动态</h2><p>已发布的动态会按年份排列在这里。</p></div>}
+ {groups.map(group=><section class="timeline-year" id={`${idPrefix}-${group.year}`}>
+  <header class="year-heading"><h2>{group.year}</h2><span>{group.posts.length} 条</span><div></div></header>
+  {group.posts.map(moment=>{
+   const date=dateParts(moment)
+   const tags=tagsForMoment(moment)
+   return <article class="timeline-entry" id={momentAnchor(moment.id)} style="scroll-margin-top:6rem">
+    <a class="entry-date" href={momentHref(moment.id)} aria-label={`动态永久链接：${moment.title || date.label}`}><time datetime={moment.publishedAt || undefined}>{date.label}</time></a>
+    <div class="entry-body">
+     {moment.title?.trim() && <h3><a href={momentHref(moment.id)}>{moment.title}</a></h3>}
+     <p class:list={['moment-content',compact && 'is-compact']}>{compact?momentExcerpt(moment.content):moment.content}</p>
+     {!compact && (moment.images || []).length>0 && <div class="album-grid">{moment.images.map(img=>mediaURL(img) && <img src={mediaURL(img)!} alt={img.alt || ''} loading="lazy"/>)}</div>}
+     {(moment.pinned || tags.length>0) && <div class="entry-meta">{moment.pinned && <span>置顶</span>}{tags.map(tag=>tag.slug ? <a class="entry-tag" href={momentTagHref(tag.slug)}>#{tag.name}</a> : <span class="entry-tag">#{tag.name}</span>)}</div>}
+    </div>
+   </article>
+  })}
+ </section>)}
+</div>

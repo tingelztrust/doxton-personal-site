@@ -1,0 +1,4 @@
+'use client'
+import React from 'react'
+import {useDocumentInfo,useFormFields} from '@payloadcms/ui'
+export function EditorialWorkflow(){const {id,collectionSlug,data}=useDocumentInfo();const status=useFormFields(([f])=>f._status?.value);const date=useFormFields(([f])=>f.publishedAt?.value);const future=typeof date==='string'&&Date.parse(date)>Date.now();const path=collectionSlug==='moments'?'/moments':`/${collectionSlug}/${data?.slug||''}`;return <section className="tt-editor-workflow"><strong>{status==='published'?(future?'等待发布时间':'已发布内容'):'草稿 / 编辑中'}</strong><p>草稿不公开；发布后自动构建网站。发布时间未到时仍不可见。</p><nav>{id&&<a href={`/api/content-preview?collection=${collectionSlug}&id=${id}`} target="_blank" rel="noreferrer">预览已保存内容 ↗</a>}{id&&status==='published'&&!future&&<a href={`/api/open-site?path=${encodeURIComponent(path)}`} target="_blank" rel="noreferrer">查看网站页面 ↗</a>}<a href="/admin">查看发布进度</a></nav></section>}

@@ -1,0 +1,16 @@
+node_modules/
+**/node_modules/
+.site/
+.state/
+**/.next/
+**/.astro/
+**/dist/
+**/media/
+.env*
+!.env.example
+*.log
+
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+.DS_Store

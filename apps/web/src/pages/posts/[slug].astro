@@ -1,0 +1,59 @@
+---
+import Base from '../../layouts/Base.astro'
+import { loadSite } from '../../lib/site'
+import { formatDate } from '../../lib/format'
+import { mediaURL } from '../../lib/payload'
+import { collectHeadings, renderLexical } from '../../lib/lexical'
+import { readingStats } from '../../lib/editorial.mjs'
+export async function getStaticPaths() {
+  const site=await loadSite()
+  return site.posts.map(post=>({params:{slug:post.slug}}))
+}
+const {slug}=Astro.params
+const site=await loadSite()
+const index=site.posts.findIndex(p=>p.slug===slug)
+const post=site.posts[index]
+if(!post) throw new Error('missing post')
+const html=renderLexical(post.content)
+const toc=collectHeadings(post.content)
+const stats=readingStats(post.content)
+const prev=site.posts[index+1],next=site.posts[index-1]
+const related=(post.relatedPosts||[]).filter(r=>r.slug&&r.slug!==post.slug).slice(0,4)
+---
+<Base site={site} title={post.seo?.title || post.title} description={post.seo?.description || post.excerpt || undefined} image={mediaURL(post.cover)} path="/posts">
+  <div class="progress" aria-hidden="true"></div>
+  <div class="reading-layout">
+    <article class="reading-main">
+      <header class="reading-header">
+        <a class="reading-breadcrumb" href="/posts">← 回到文章时间线</a>
+        <h1>{post.title}</h1>
+        {post.excerpt && <p class="reading-deck">{post.excerpt}</p>}
+        <div class="entry-meta">
+          <time datetime={post.publishedAt || undefined}>{formatDate(post.publishedAt)}</time>
+          {(post.categories||[]).map(c=><a class="entry-category" href={`/posts/category/${c.slug}`}>{c.name}</a>)}
+          {stats.characters>0 && <span>{stats.characters.toLocaleString('zh-CN')} 字 · 约 {stats.minutes} 分钟</span>}
+          {post.series && <span>系列 · {post.series}</span>}
+        </div>
+        {post.updatedAt && post.updatedAt!==post.publishedAt && <p class="entry-meta">更新于 {formatDate(post.updatedAt)}</p>}
+        <div class="entry-meta">{(post.tags||[]).map(t=><a href={`/posts/tag/${t.slug}`}>#{t.name}</a>)}</div>
+      </header>
+      <div class="prose reading-body" data-reading-body>
+        {post.cover && mediaURL(post.cover) && <figure><img src={mediaURL(post.cover)!} alt={post.cover.alt||post.title}/><figcaption>{post.cover.caption}</figcaption></figure>}
+        <div set:html={html}/>
+      </div>
+      <nav class="reading-nav" aria-label="相邻文章">
+        {prev ? <a href={`/posts/${prev.slug}`}><small>← 更早一篇</small>{prev.title}</a> : <span/>}
+        {next ? <a href={`/posts/${next.slug}`}><small>更新一篇 →</small>{next.title}</a> : <a href="/posts"><small>继续探索</small>回到全部文章 ↗</a>}
+      </nav>
+      {related.length>0 && <section class="prose"><h2>接着读</h2>{related.map(r=><p><a href={`/posts/${r.slug}`}>{r.title}</a></p>)}</section>}
+    </article>
+    <aside class="reading-aside" id="quick-guide" aria-label="左侧悬浮阅读目录">
+      <a class="reading-breadcrumb" href="/posts">← 文章归档</a>
+      <div class="toc" data-reading-toc><h2 class="sidebar-title" style="margin-top:1.2rem">这一页 <span>ON THIS PAGE</span></h2>
+        {toc.length===0 ? <p class="profile-note">本文较短，慢慢读。</p> : <nav aria-label="文章目录">{toc.map((h,i)=><a href={`#${h.id}`} style={`padding-left:${.6+Math.max(0,h.level-2)*.65}rem`}><span>{String(i+1).padStart(2,'0')} · </span>{h.text}</a>)}</nav>}
+      </div>
+      <div class="reading-status"><span data-reading-percent>已读 0%</span><progress max="100" value="0" data-reading-progress aria-label="阅读进度"/></div>
+      <a class="rss-link" href="#main">回到页首 ↑</a>
+    </aside>
+  </div>
+</Base>

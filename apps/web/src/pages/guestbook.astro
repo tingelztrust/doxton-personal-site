@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro'
+import { loadSite } from '../lib/site'
+
+import { featuresOf } from '../lib/features'
+const site = await loadSite()
+if (!featuresOf(site).guestbook) return Astro.redirect('/404')
+---
+<Base site={site} title="留言" path="/guestbook">
+  <section class="section" style="border:0">
+    <h1>留言</h1>
+    <p class="lede">路过也好，常来也好，留下一点想法。留言审核通过后公开展示。</p>
+    <div data-guestbook-list>
+      <p class="empty" role="status">正在读取最新公开留言…</p>
+      <noscript>请启用 JavaScript 查看最新留言，避免显示已删除的旧内容。</noscript>
+    </div>
+    <form data-guestbook style="margin-top:1.1rem;max-width:36rem" data-endpoint="/api/site/guestbook">
+      <label>称呼（1–40 字）<br /><input name="name" autocomplete="nickname" required maxlength="40" /></label>
+      <label style="display:block;margin-top:.65rem">留言（1–2000 字）<br /><textarea name="message" required maxlength="2000" rows="4" placeholder="分享一个想法，或者简单打个招呼。"></textarea></label>
+      <p class="meta">提交即知悉：审核通过后，你的昵称、留言、IP 地址、所在省份（或国家）和留言时间将公开展示。请勿填写敏感个人信息。</p>
+      <div data-guestbook-challenge></div>
+      <button class="btn btn-solid" type="submit" disabled style="margin-top:.65rem">发送留言</button>
+      <p data-guestbook-status class="meta" role="status">正在检查留言服务…</p>
+    </form>
+  </section>
+</Base>
+<style>
+  input,textarea { box-sizing:border-box;width:100%;font:inherit;padding:.5rem .65rem;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:4px }
+  textarea {resize:vertical} button:disabled {opacity:.5;cursor:not-allowed}
+  input:focus-visible,textarea:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+</style>
+

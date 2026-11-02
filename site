@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+import json,subprocess,sys
+from pathlib import Path
+r=Path(__file__).resolve().parent;s=r/'.site'
+if not (s/'compose.json').exists():raise SystemExit('尚未安装：先运行 ./install.sh')
+cmd=sys.argv[1] if len(sys.argv)>1 else 'status'
+a=['docker','compose','--env-file',str(s/'secrets.env'),'-f',str(s/'compose.json')]
+if cmd=='status':
+ subprocess.run(a+['ps'],check=True)
+ p=s/'data/publish/status.json'
+ if p.exists():print(p.read_text())
+elif cmd=='logs':subprocess.run(a+['logs','--tail','60',*(sys.argv[2:] or ['cms','publisher'])],check=True)
+elif cmd=='stop':subprocess.run(a+['stop'],check=True)
+elif cmd=='start':subprocess.run(a+['up','-d'],check=True)
+elif cmd=='backup':subprocess.run(['python3',str(r/'scripts/backup.py'),*sys.argv[2:]],check=True)
+elif cmd=='restore':subprocess.run(['python3',str(r/'scripts/restore.py'),*sys.argv[2:]],check=True)
+else:raise SystemExit('用法：./site status | logs [服务] | start | stop | backup | restore')

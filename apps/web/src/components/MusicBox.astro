@@ -1,0 +1,36 @@
+---
+import { mediaURL, type Track } from '../lib/payload'
+import '../styles/music.css'
+interface Props { tracks: Track[] }
+const { tracks } = Astro.props
+const payload = tracks.map((t) => ({ title:t.title, artist:t.artist, album:(t as Track & {album?:string}).album, lyrics:t.lyrics, src:mediaURL(t.audio) || t.audioURL })).filter(t=>t.src)
+---
+<aside transition:persist="site-music-player" transition:animate="none" class="music-box record-player" data-music-box data-state="paused" data-music-empty={payload.length === 0 ? "" : undefined} data-tracks={JSON.stringify(payload)} aria-label="音乐播放器">
+  <div class="record-summary">
+    <svg class="turntable" viewBox="0 0 120 120" aria-hidden="true">
+      <g class="record-disc">
+        <circle cx="53" cy="67" r="45" fill="none" stroke="currentColor" stroke-width=".8" />
+        <g fill="none" stroke="currentColor" stroke-width=".6" stroke-linecap="round">
+          <path d="M16 54A39 39 0 0 1 32 32 M16 67A37 37 0 0 1 51 30 M24 63A30 30 0 0 1 51 38 M30 52A25 25 0 0 1 41 44 M91 68A38 38 0 0 1 70 101 M86 81A36 36 0 0 1 50 106 M77 73A25 25 0 0 1 67 89 M76 86A30 30 0 0 1 56 97" />
+        </g>
+        <circle cx="53" cy="67" r="12" fill="currentColor"/><circle class="record-hole" cx="53" cy="67" r="2.8"/>
+      </g>
+      <g class="record-arm" fill="none" stroke="currentColor">
+        <circle cx="77" cy="10" r="4" stroke-width=".7"/><circle cx="77" cy="10" r="2" fill="currentColor" stroke="none"/>
+        <path d="M78 13 Q90 36 99 39 L107 43" stroke-width="2.2" stroke-linecap="round"/>
+        <rect x="104" y="41" width="7" height="4" rx="1" fill="currentColor" stroke="none" transform="rotate(23 107 43)"/>
+      </g>
+    </svg>
+    <div class="record-info"><a href="/music" data-music-title>{payload[0]?.title || (tracks.length ? '暂无可播放音源' : '还没有公开曲目')}</a><div data-music-artist>{payload[0]?.artist}</div><span data-music-status role="status">已暂停</span></div>
+    <button type="button" class="music-control primary-play" data-music-play disabled={payload.length === 0} aria-label="播放">▶</button>
+    <button type="button" class="music-control" data-music-toggle aria-label="展开播放器" aria-expanded="false" aria-controls="music-controls">⌃</button>
+  </div>
+  <div data-music-full id="music-controls" hidden>
+
+    <div class="record-progress"><input data-music-seek aria-label="播放进度" type="range" min="0" max="100" step="0.1" value="0" /><span data-music-time>0:00 / 0:00</span></div>
+    <div class="record-controls"><button type="button" class="music-control" data-music-prev aria-label="上一首">⏮</button><button type="button" class="music-control" data-music-next aria-label="下一首">⏭</button><label class="record-volume">音量<input data-music-vol type="range" min="0" max="1" step="0.01" value="0.8" aria-label="音量" /></label><a href="/music">歌单</a></div>
+  </div>
+  <p data-music-sync role="status" aria-live="polite"></p>
+  <p data-music-error role="status" aria-live="polite"></p>
+  <audio data-music-audio preload="none"></audio>
+</aside>

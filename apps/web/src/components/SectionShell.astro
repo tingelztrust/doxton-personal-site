@@ -1,0 +1,8 @@
+---
+import type {Site} from '../lib/site'
+import SiteSidebar from './SiteSidebar.astro'
+interface Props {site:Site;title:string;description?:string}
+const {site,title,description}=Astro.props
+---
+<section class="archive-header"><div><h1>{title}</h1>{description && <p class="archive-description">{description}</p>}</div></section>
+<div class="editorial-layout"><div class="archive-main section-content"><slot/></div><SiteSidebar site={site}/></div>

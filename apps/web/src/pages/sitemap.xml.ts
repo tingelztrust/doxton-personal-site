@@ -1,0 +1,4 @@
+import type {APIRoute} from 'astro'
+import {loadSite} from '../lib/site'
+const xml=(v:string)=>v.replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]!))
+export const GET:APIRoute=async({site})=>{const s=await loadSite();const origin=(s.settings.seo?.siteURL||site?.origin||'http://localhost:8080').replace(/\/$/,'');const paths=['/','/posts','/posts/recent','/posts/featured','/moments',...(s.settings.features?.music?['/music']:[]),...(s.settings.features?.guestbook?['/guestbook']:[]),...s.posts.map(p=>`/posts/${p.slug}`),...s.pages.map(p=>`/pages/${p.slug}`),...s.categories.map(c=>`/posts/category/${c.slug}`),...s.tags.map(t=>`/posts/tag/${t.slug}`)];return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(p=>`<url><loc>${xml(origin+p)}</loc></url>`).join('')}</urlset>`,{headers:{'Content-Type':'application/xml; charset=utf-8'}})}

@@ -1,0 +1,14 @@
+---
+import Base from '../../layouts/Base.astro'
+import {loadSite} from '../../lib/site'
+import SiteSidebar from '../../components/SiteSidebar.astro'
+import MomentTimeline from '../../components/MomentTimeline.astro'
+const site=await loadSite()
+---
+<Base site={site} title="动态" path="/moments">
+ <header class="archive-header"><div><h1>动态</h1><p class="archive-description">按时间留下的记录。</p><p class="archive-summary">{site.moments.length} 条公开动态 · 按年份归档</p></div></header>
+ <div class="editorial-layout">
+  <SiteSidebar site={site}/>
+  <div class="archive-main"><MomentTimeline moments={site.moments}/></div>
+ </div>
+</Base>

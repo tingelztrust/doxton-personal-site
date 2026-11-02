@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro'
+import { loadSite } from '../lib/site'
+const site = await loadSite()
+---
+<Base site={site} title="未找到">
+  <section class="section" style="border:0">
+    <h1>没有这页</h1>
+    <p><a href="/">回到首页</a></p>
+  </section>
+</Base>

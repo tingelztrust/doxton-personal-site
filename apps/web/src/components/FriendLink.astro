@@ -1,0 +1,24 @@
+---
+import { mediaURL, type Media } from '../lib/payload'
+
+interface Props {
+  name: string
+  url: string
+  description?: string | null
+  logo?: Media | null
+  showHost?: boolean
+}
+
+const { name, url, description, logo, showHost = false } = Astro.props
+const preview = mediaURL(logo)
+const alt = (logo && typeof logo === 'object' && logo.alt) || name
+const host = (() => { try { return new URL(url).hostname } catch { return url } })()
+---
+<a class="friend" href={url} rel="noopener noreferrer">
+  {preview && <img class="friend-preview" src={preview} alt={alt} />}
+  <div>
+    <strong>{name}</strong>
+    {description && <p>{description}</p>}
+  </div>
+  {showHost && <span class="kicker">{host}</span>}
+</a>

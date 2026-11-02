@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro'
+import { loadSite } from '../lib/site'
+import { mediaURL } from '../lib/payload'
+import { featuresOf } from '../lib/features'
+const site = await loadSite()
+if (!featuresOf(site).music) return Astro.redirect('/404')
+---
+<Base site={site} title="音乐" path="/music">
+  <section class="music-room">
+    <header class="music-heading"><div><h1>音乐</h1><p>选一首，慢慢听。</p></div><span data-music-count>{site.music.length} 首</span></header>
+    <div data-music-library>
+      {site.music.length === 0 && <p class="empty">还没有公开曲目。</p>}
+      {site.music.map((t, i) => (
+        <article class="music-row">
+          <span class="music-number">{String(i+1).padStart(2,'0')}</span>
+          <div class="music-row-info"><h2>{t.title}</h2><p>{[t.artist,(t as typeof t & {album?:string}).album].filter(Boolean).join(' · ')}</p>
+          {t.lyrics && <details><summary>歌词</summary><p class="music-lyrics">{t.lyrics}</p></details>}</div>
+          <button type="button" class="music-control" data-track-src={mediaURL(t.audio) || t.audioURL} aria-label={`播放 ${t.title}`} disabled>▶</button>
+        </article>
+      ))}
+    </div>
+    <noscript>播放需要启用 JavaScript。</noscript>
+  </section>
+
+</Base>

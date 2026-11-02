@@ -1,0 +1,34 @@
+---
+import type { Post } from '../lib/payload'
+import { groupByYear, dateParts, readingStats, searchText } from '../lib/editorial.mjs'
+interface Props { posts: Post[]; idPrefix?: string }
+const { posts, idPrefix = 'year' } = Astro.props
+const groups = groupByYear(posts)
+---
+<div class="timeline-panel" data-timeline>
+  {groups.map(({year,posts}) => (
+    <section class="timeline-year" id={`${idPrefix}-${year}`} data-year-group aria-label={`${year}年文章`}>
+      <div class="year-heading"><h2>{year}</h2><span>{posts.length} 篇</span><div aria-hidden="true"></div></div>
+      <div class="timeline-entries">
+        {posts.map((post: Post) => {
+          const date = dateParts(post)
+          const stats = readingStats(post.content)
+          return <article class="timeline-entry" data-archive-entry data-search-text={searchText(post)}>
+            <time class="entry-date" datetime={post.publishedAt || undefined}>{date.label}</time>
+            <div class="entry-body">
+              <h3><a href={`/posts/${post.slug}`}>{post.title}<span class="entry-arrow" aria-hidden="true">↗</span></a></h3>
+              {post.excerpt && <p class="entry-excerpt">{post.excerpt}</p>}
+              <div class="entry-meta">
+                {(post.categories || []).map(c => <a class="entry-category" href={`/posts/category/${c.slug}`}>{c.name}</a>)}
+                {(post.tags || []).filter(t => !['文章精选','技术博客','个人随笔'].includes(t.name)).slice(0,2).map(t => <a href={`/posts/tag/${t.slug}`}>#{t.name}</a>)}
+                {stats.characters > 0 && <span>{stats.characters.toLocaleString('zh-CN')} 字 · 约 {stats.minutes} 分钟</span>}
+              </div>
+            </div>
+          </article>
+        })}
+      </div>
+    </section>
+  ))}
+  {posts.length === 0 && <div class="archive-empty"><h2>这里还留着空白。</h2><p>还没有公开文章。等下一次想写的时候，从这里开始。</p></div>}
+  <div class="archive-empty" data-archive-empty hidden><h2>暂时没有找到。</h2><p data-empty-message>换个关键词，或清空筛选再看看。</p><button type="button" class="text-button" data-archive-reset>清空搜索 ↗</button></div>
+</div>

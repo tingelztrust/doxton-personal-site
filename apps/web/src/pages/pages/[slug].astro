@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro'
+import { loadSite } from '../../lib/site'
+import { renderLexical } from '../../lib/lexical'
+import { mediaURL } from '../../lib/payload'
+
+export async function getStaticPaths() {
+  const site = await loadSite()
+  return site.pages.map((p) => ({ params: { slug: p.slug } }))
+}
+const { slug } = Astro.params
+const site = await loadSite()
+const page = site.pages.find((p) => p.slug === slug)
+if (!page) throw new Error('missing page')
+---
+<Base site={site} title={page.seo?.title || page.title} description={page.seo?.description || page.excerpt || undefined} image={mediaURL(page.seo?.image)}>
+  <article class="article-layout">
+    <aside class="toc"></aside>
+    <div class="prose">
+      <h1>{page.title}</h1>
+      {page.excerpt && <p class="lede">{page.excerpt}</p>}
+      <div set:html={renderLexical(page.content)} />
+    </div>
+  </article>
+</Base>

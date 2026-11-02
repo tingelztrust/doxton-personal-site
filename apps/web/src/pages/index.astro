@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro'
+import HomeModules from '../components/HomeModules.astro'
+import SiteSidebar from '../components/SiteSidebar.astro'
+import { loadSite } from '../lib/site'
+import { mediaURL } from '../lib/payload'
+import { poemSource } from '../lib/poem'
+import { heroGreeting, heroHeadingLabel, heroTitleLines } from '../lib/hero'
+
+const site = await loadSite()
+const titleLines = heroTitleLines(site.home.heading, site.settings.brand)
+const headingLabel = heroHeadingLabel(titleLines)
+const hello = heroGreeting(site.home.subtitle)
+const intro = site.home.introduction || site.settings.tagline || site.settings.description
+const poem = site.settings.features?.poem === true && site.home.quote?.line1 && site.home.quote?.line2 ? site.home.quote : null
+const appearance = site.home.appearance || {}
+const visual = appearance.heroVisual || (site.home.hero ? 'image' : 'none')
+---
+<Base site={site} path="/">
+  <section class="hero">
+    <div class="hero-copy">
+      <h1 class="hero-type" aria-label={headingLabel}>
+        {titleLines.map((line, index) => (
+          <span class:list={['hero-type-line', index === 0 && 'typing']} data-hero-type-line data-text={line}>{line}</span>
+        ))}
+      </h1>
+      <p class="hero-hello typing" data-hero-hello data-greeting-template={site.home.subtitle || '你好，{place}的朋友'} data-text={hello.text} data-place={hello.place}>{hello.text}</p>
+      <p class="lede" data-hero-poem>
+        {(poem
+          ? [poem.line1.trim(), poem.line2.trim(), poemSource(poem)]
+          : [intro || '公开内容仍在整理。']
+        ).map((text, index) => (
+          <span
+            class:list={['lede-line', poem && index === 2 && 'lede-source', index === 0 && 'typing']}
+            data-hero-poem-type
+            data-text={text}
+          >{text}</span>
+        ))}
+      </p>
+      {site.settings.features?.visitorInfo !== false && <p class="meta visitor-detail" data-visitor-output aria-live="polite"></p>}
+      <div class="actions">
+        <a class="btn btn-solid" href="/posts">查看文章</a>
+        <a class="btn" href="/moments">查看动态</a>
+      </div>
+    </div>
+    {visual === 'image' && site.home.hero && mediaURL(site.home.hero) ? (
+      <img class="cover" src={mediaURL(site.home.hero)!} alt={site.home.hero.alt || ''} />
+    ) : null}
+  </section>
+
+  <div class="editorial-layout home-editorial">
+    <div class="home-stream"><HomeModules site={site} /></div>
+    <SiteSidebar site={site} />
+  </div>
+</Base>

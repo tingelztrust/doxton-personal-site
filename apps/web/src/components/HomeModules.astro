@@ -1,0 +1,18 @@
+---
+import type { Site } from '../lib/site'
+import { mediaURL } from '../lib/payload'
+import { sortMoments } from '../lib/moments.mjs'
+import { featuredPosts } from '../../../../packages/contracts/navigation.mjs'
+import MomentTimeline from './MomentTimeline.astro'
+import ArticleTimeline from './ArticleTimeline.astro'
+import { formatDate } from '../lib/format'
+interface Props {site:Site}
+const {site}=Astro.props
+const defaults=[{kind:'featuredPosts',enabled:true},{kind:'recentPosts',enabled:true},{kind:'moments',enabled:true}]
+const modules=(Array.isArray(site.home.modules)?site.home.modules:defaults).filter(x=>x.enabled!==false)
+const selected=featuredPosts(site.posts).slice(0,site.home.featuredPostsCount??6)
+---
+<div class="home-modules">
+{modules.map(({kind,title})=>kind==='featuredPosts'?<section class="section" data-home-module={kind}><h2>{title||'精选文章'}</h2>{selected.length?selected.map(post=><a class="entry" href={`/posts/${post.slug}`}><time>{formatDate(post.publishedAt)}</time><div>{mediaURL(post.cover)&&<img class="cover" src={mediaURL(post.cover)!} alt={post.cover?.alt||post.title}/>}<h3>{post.title}</h3>{post.excerpt&&<p>{post.excerpt}</p>}</div></a>):<p class="empty">还没有精选文章。</p>}<a class="btn" href="/posts/featured">查看精选</a></section>:kind==='recentPosts'?<section class="section" data-home-module={kind}><h2>{title||'最近文章'}</h2><ArticleTimeline posts={site.posts.slice(0,site.home.recentPostsCount??6)} idPrefix="home-year"/><a class="btn" href="/posts/recent">查看文章</a></section>:kind==='moments'?<section class="section" data-home-module={kind}><h2>{title||'最近动态'}</h2><MomentTimeline moments={sortMoments(site.moments,{pinnedFirst:false}).slice(0,site.home.recentMomentsCount??1)} compact idPrefix="home-moments-year"/><a class="btn" href="/moments">查看动态</a></section>:null)}
+</div>
+<style>.home-modules{display:block;padding:0}.home-modules :global([data-home-module]){margin:0 0 1.5rem;padding:1.5rem 0 2rem;border:0;border-bottom:1px solid var(--line);min-width:0}.home-modules :global(h2){margin:.5rem 0 1.2rem;font-size:1.7rem}.home-modules :global(.btn){margin-top:.6rem}.home-modules :global(.entry){grid-template-columns:1fr;gap:.4rem}</style>

@@ -1,0 +1,21 @@
+---
+import type { Site } from '../lib/site'
+import { footerNav } from '../lib/nav'
+
+interface Props { brand: string; site: Site }
+const { brand, site } = Astro.props
+const links = footerNav(site)
+const text = (site.settings.footerText || '').trim()
+---
+<footer class="site-footer">
+  <div class="wrap site-footer-bar">
+    <div>{text || brand}</div>
+    {links.length > 0 && (
+      <nav aria-label="页脚">
+        {links.map((link) => (
+          <a href={link.url}>{link.label}</a>
+        ))}
+      </nav>
+    )}
+  </div>
+</footer>

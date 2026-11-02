@@ -1,0 +1,11 @@
+.git
+.site
+.state
+node_modules
+**/node_modules
+**/.next
+**/.astro
+**/dist
+**/media
+*.tar.gz
+.env*

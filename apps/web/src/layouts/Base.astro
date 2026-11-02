@@ -1,0 +1,71 @@
+---
+import '../styles/global.css'
+import '../styles/editorial.css'
+import { ClientRouter } from 'astro:transitions'
+import Header from '../components/Header.astro'
+import Footer from '../components/Footer.astro'
+import SearchOverlay from '../components/SearchOverlay.astro'
+import MusicBox from '../components/MusicBox.astro'
+import { displayBrand } from '../lib/format'
+import { mediaURL } from '../lib/payload'
+import { featuresOf } from '../lib/features'
+import type { Site } from '../lib/site'
+import {hasSiteSidebar} from '../lib/sidebar-policy.mjs'
+
+interface Props {
+  title?: string
+  description?: string
+  image?: string | null
+  site: Site
+  path?: string
+}
+
+const { title, description, image, site, path = Astro.url.pathname } = Astro.props
+const brand = displayBrand(site.settings.brand)
+const pageTitle = title ? `${title} · ${brand}` : (site.settings.seo?.title || brand)
+const desc = description || site.settings.seo?.description || site.settings.description || `${brand} — 个人杂志与技术实验室`
+const favicon = mediaURL(site.settings.favicon) || '/favicon.svg'
+const og = image || mediaURL(site.settings.seo?.image) || undefined
+const tracks = featuresOf(site).music ? site.music : []
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <ClientRouter fallback="swap" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <link rel="canonical" href={new URL(Astro.url.pathname, site.settings.seo?.siteURL || Astro.site || 'http://localhost:8080').href} />
+    <meta name="description" content={desc} />
+    <link rel="icon" href={favicon} />
+    <link rel="alternate" type="application/rss+xml" title={brand} href="/rss.xml" />
+    {og && <meta property="og:image" content={og} />}
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={desc} />
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('tt-theme')
+          var theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          document.documentElement.setAttribute('data-theme', theme)
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body data-typewriter={String(site.home.appearance?.typewriter !== false)} data-poem={String(site.settings.features?.poem !== false)} data-visitor-info={String(site.settings.features?.visitorInfo !== false)}>
+    <a class="skip" href="#main">跳到正文</a>
+    <Header brand={brand} path={path} site={site} />
+    <main id="main" tabindex="-1" transition:name="page-content" transition:animate="fade">
+      <div class="wrap">
+        <slot />
+      </div>
+    </main>
+    <SearchOverlay />
+    {hasSiteSidebar(Astro.url.pathname) && <button class="mobile-guide" data-guide-toggle aria-expanded="false" aria-controls="quick-guide" aria-label="打开右侧导览">导览</button>}
+    {featuresOf(site).music && <><div class="player-rail wrap" aria-hidden="true"><div data-player-anchor></div></div><MusicBox tracks={tracks} /></>}
+    <Footer brand={brand} site={site} />
+    <script>
+      import '../scripts/ui.ts'
+    </script>
+  </body>
+</html>

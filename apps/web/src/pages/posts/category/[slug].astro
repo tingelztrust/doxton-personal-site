@@ -1,0 +1,13 @@
+---
+import PostArchive from '../../../components/PostArchive.astro'
+import { loadSite } from '../../../lib/site'
+export async function getStaticPaths() {
+ const site=await loadSite()
+ return site.categories.map(c=>({params:{slug:c.slug},props:{name:c.name,description:c.description}}))
+}
+const {slug}=Astro.params
+const {name,description}=Astro.props
+const site=await loadSite()
+const posts=site.posts.filter(p=>p.categories?.some(c=>c.slug===slug))
+---
+<PostArchive site={site} posts={posts} title={name} description={description || `与「${name}」有关的记录。`} currentCategory={slug}/>

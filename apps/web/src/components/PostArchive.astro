@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro'
+import ArticleTimeline from './ArticleTimeline.astro'
+import SiteSidebar from './SiteSidebar.astro'
+import type { Site } from '../lib/site'
+import type { Post } from '../lib/payload'
+interface Props { site: Site; posts: Post[]; title?: string; description?: string; currentCategory?: string; currentTag?: string; showPen?: boolean }
+const { site, posts, title='文章', description='一些认真的记录，一些未完成的思考。按时间，慢慢往回翻。', currentCategory, currentTag, showPen=false } = Astro.props
+---
+<Base site={site} title={title} path="/posts">
+  <header class:list={["archive-header",showPen && "has-mark"]}>
+    <div><h1>{title}</h1><p class="archive-description">{description}</p><p class="archive-summary">{posts.length} 篇公开文章</p></div>
+  </header>
+  <div class="editorial-layout" data-editorial-archive>
+    <div class="archive-main">
+      <div class="archive-toolbar"><nav aria-label="文章视图"><a href="/posts/recent">最近文章</a><a href="/posts/featured">精选文章</a></nav><span class="archive-order">时间 ↓</span></div>
+      <p class="search-feedback" data-archive-feedback aria-live="polite" hidden></p>
+      <ArticleTimeline posts={posts} />
+      {posts.length > 0 && <p class="archive-end">— 暂且写到这里，未完待续。 —</p>}
+    </div>
+    <SiteSidebar site={site} archive currentCategory={currentCategory} currentTag={currentTag}/>
+  </div>
+</Base>

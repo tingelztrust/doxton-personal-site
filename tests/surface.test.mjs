@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+test('default nav contains only core sections with music under moments',()=>{const t=fs.readFileSync('apps/web/src/lib/nav.ts','utf8');assert.ok(!t.includes("label: '项目'"));assert.ok(!t.includes("label: '功能'"));assert.ok(!t.includes("label: '我的'"));assert.ok(!t.includes("label: '相册'"));assert.ok(!t.includes("label: '技术博客'"));assert.ok(!t.includes("label: '个人随笔'"));assert.match(t,/音乐/);});
+test('private visual components are absent',()=>{assert.equal(fs.existsSync('apps/web/src/components/HeroMark.astro'),false);assert.equal(fs.existsSync('apps/web/src/components/PenFlight.astro'),false);});

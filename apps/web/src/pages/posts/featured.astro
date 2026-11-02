@@ -1,0 +1,7 @@
+---
+import PostArchive from '../../components/PostArchive.astro'
+import {loadSite} from '../../lib/site'
+import {featuredPosts} from '../../../../../packages/contracts/navigation.mjs'
+const site=await loadSite()
+---
+<PostArchive site={site} posts={featuredPosts(site.posts)} title="精选文章" description="由站长挑选的文章。"/>

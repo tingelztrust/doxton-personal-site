@@ -17,7 +17,7 @@ if (!featuresOf(site).guestbook) return Astro.redirect('/404')
     <form data-guestbook style="margin-top:1.1rem;max-width:36rem" data-endpoint="/api/site/guestbook">
       <label>称呼（1–40 字）<br /><input name="name" autocomplete="nickname" required maxlength="40" /></label>
       <label style="display:block;margin-top:.65rem">留言（1–2000 字）<br /><textarea name="message" required maxlength="2000" rows="4" placeholder="分享一个想法，或者简单打个招呼。"></textarea></label>
-      <p class="meta">提交即知悉：审核通过后，你的昵称、留言、IP 地址、所在省份（或国家）和留言时间将公开展示。请勿填写敏感个人信息。</p>
+      <p class="meta">提交即知悉：审核通过后，你的昵称、留言、所在省份（或国家）和留言时间将公开展示；完整 IP 不公开。请勿填写敏感个人信息。</p>
       <div data-guestbook-challenge></div>
       <button class="btn btn-solid" type="submit" disabled style="margin-top:.65rem">发送留言</button>
       <p data-guestbook-status class="meta" role="status">正在检查留言服务…</p>

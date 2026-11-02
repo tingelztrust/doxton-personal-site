@@ -90,10 +90,8 @@ export async function refreshGuestbook(document, fetcher=globalThis.fetch, {sign
         const body=text(document,'p','');body.style.whiteSpace='pre-wrap';
         body.append(document.createTextNode('留言：'),document.createTextNode(typeof item.message==='string'?item.message:''));
         const meta=text(document,'small','','meta');
-        const ip=typeof item.ip==='string'&&item.ip?item.ip:'未记录';
         const place=typeof item.place==='string'&&item.place?item.place:'';
-        meta.append(document.createTextNode(`IP：${ip}`));
-        if(place)meta.append(document.createTextNode(` · ${place}`));
+        if(place)meta.append(document.createTextNode(place));
         const date=new Date(item.createdAt);
         if(Number.isNaN(date.getTime()))meta.append(document.createTextNode(' · 时间未记录'));
         else {

@@ -17,7 +17,8 @@ for base,email in sessions:
  for headers in [{'Origin':'https://attacker.invalid'},{'Origin':'null'},{'Sec-Fetch-Site':'cross-site'}]:
   with op.open(urllib.request.Request(base+'/api/users/me',headers=headers),timeout=15) as response:body=json.load(response)
   assert not body.get('user'),'Explicit foreign-site context authenticated'
- request=urllib.request.Request(base+'/api/users',data=b'{}',headers={'Content-Type':'application/json','Origin':'https://attacker.invalid'},method='POST')
- try:op.open(request,timeout=15);raise AssertionError('Foreign-origin write accepted')
- except urllib.error.HTTPError as e:assert e.code in (401,403),('Foreign write reached authenticated validation',e.code)
+ for context in [{'Origin':'https://attacker.invalid'},{}]:
+  request=urllib.request.Request(base+'/api/users',data=b'{}',headers={'Content-Type':'application/json',**context},method='POST')
+  try:op.open(request,timeout=15);raise AssertionError('Untrusted-origin write accepted')
+  except urllib.error.HTTPError as e:assert e.code in (401,403),('Untrusted write reached authenticated validation',e.code)
 print('PASS: '+str(len(sessions))+' HTTP admin sessions remain authenticated in one cookie jar; admin pages stay open; foreign contexts and writes denied')

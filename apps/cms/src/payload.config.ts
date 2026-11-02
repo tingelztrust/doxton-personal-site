@@ -26,7 +26,7 @@ import {contentPreview} from './endpoints/contentPreview'
 const dirname=path.dirname(fileURLToPath(import.meta.url))
 const slug=(c:CollectionConfig):CollectionConfig=>({...c,hooks:{...c.hooks,beforeValidate:[...(c.hooks?.beforeValidate||[]),fillSlug]}})
 export default buildConfig({
- serverURL:'',cors:[process.env.SITE_ORIGIN||'http://localhost:8080',process.env.PAYLOAD_PUBLIC_URL||'http://localhost:8080'],csrf:[],
+ serverURL:'',cors:[process.env.SITE_ORIGIN||'http://localhost:8080',process.env.PAYLOAD_PUBLIC_URL||'http://localhost:8080'],csrf:[process.env.PAYLOAD_PUBLIC_URL||'http://localhost:8080'],
  i18n:{fallbackLanguage:'zh',supportedLanguages:{zh,en}},
  admin:{user:Users.slug,meta:{titleSuffix:' · 网站内容管理'},importMap:{baseDir:dirname},components:{Nav:'/components/OrderedNav#OrderedNav',views:{dashboard:{Component:'/components/Dashboard#Dashboard'}}}},
  collections:[slug(Posts),Moments,Music,slug(Pages),slug(Categories),slug(Tags),Media,Guestbook,GuestbookLimits,SocialLinks,Users].map(c=>organizeCollection(enhanceCollection(c))),

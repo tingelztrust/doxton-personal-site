@@ -13,3 +13,7 @@ try{
   console.log('Empty site initialized; categories, posts, moments and music intentionally empty.')
  }
 }finally{await payload.destroy()}
+
+// Drizzle schema tooling can retain a worker after the awaited database cleanup.
+console.log("Initialization complete; database connections closed.")
+process.exit(process.exitCode||0)

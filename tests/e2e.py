@@ -46,7 +46,7 @@ if a.action=='seed':
  settings=api('/api/globals/site-settings')
  code,body,_=request('/api/globals/site-settings','POST',{'brand':settings['brand']},headers={'Cookie':'payload-token='+token,'Origin':cms})
  assert code==200,('Same-origin browser cookie authentication failed',code,body.decode(errors='replace')[:500])
- code,_,_=request('/api/globals/site-settings','POST',{'brand':'MUST NOT SAVE'},headers={'Cookie':'payload-token='+token,'Origin':'https://attacker.invalid'})
+ code,_,_=request('/api/globals/site-settings','POST',{'brand':settings['brand']},headers={'Cookie':'payload-token='+token,'Origin':'https://attacker.invalid'})
  assert code in [401,403],('Cross-origin cookie write accepted',code)
  assert request('/api/users')[0] in [401,403], 'Anonymous administrator collection leaked'
  m={'records':[],'marker':'RC-TEST-'+uuid.uuid4().hex[:8],'navigation':settings.get('navigation',[])};save(m);mark=m['marker']

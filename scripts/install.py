@@ -81,7 +81,10 @@ def install(args):
     else:raise RuntimeError('PostgreSQL failed to become ready')
     if not (state/'initialized').exists():
         if not (state/'init.env').exists():raise RuntimeError('Missing first-run state; refuse to overwrite existing content')
-        compose(state,'run','--rm','--no-deps','--env-from-file',state/'init.env','cms','node','--import=tsx/esm','/app/scripts/init.ts')
+        # Payload deliberately refuses schema push in production. Enable it only for a proven empty first-run database.
+        tables=subprocess.check_output(['docker','compose','--env-file',state/'secrets.env','-f',state/'compose.json','exec','-T','postgres','psql','-U','site','-d','site','-Atc',"SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"],text=True).strip()
+        first_schema=['-e','NODE_ENV=development'] if tables=='0' else ['-e','INIT_EMPTY_DATABASE=0']
+        compose(state,'run','--rm','--no-deps','--env-from-file',state/'init.env',*first_schema,'cms','node','--import=tsx/esm','/app/scripts/init.ts')
         (state/'initialized').write_text('initialized\n');(state/'init.env').unlink()
     compose(state,'up','-d','--wait','--wait-timeout','360')
     wait_site(c['origin'])

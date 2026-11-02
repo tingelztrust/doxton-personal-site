@@ -64,16 +64,19 @@
 ./site restore /绝对路径/备份.tar.gz --to /另一个干净源码目录 --url http://127.0.0.1:8082 --bind 127.0.0.1 --port 8082 --project site-restored
 ```
 
-恢复流程必须进一步核对实际文章、音乐 Range、媒体和留言，不以容器启动代替恢复完成。静态回退不恢复数据库，数据库内容修改请使用备份恢复。
+当前恢复器把任一方案的备份恢复为独立单机实例，不会自动重新配对原双端前台。恢复流程必须进一步核对实际文章、音乐 Range、媒体和留言，不以容器启动代替恢复完成。静态回退不恢复数据库，数据库内容修改请使用备份恢复。
 
 ## 开发与测试
 
 版本由 `package-lock.json` 锁定，安装不要求宿主机安装 Node。Docker 镜像构建运行严格 TypeScript 检查和 Next.js 生产构建。
 
 ```sh
-node --test tests/*.test.mjs services/runtime/*.test.mjs
+npm test
+PAYLOAD_SECRET=local-regression-fixture-not-for-production node --import=tsx/esm tests/payload-csrf.integration.mjs
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
+
+实测结果与未覆盖范围见 [验收记录](docs/验收记录.md)。
 
 `tests/e2e.py` 在真实安装上创建明确标记的验收数据，验证草稿/发布、分类和独立页面菜单、音频私密/公开与 Range、人工留言审核及 IP 识别，再用 `cleanup` 删除全部跟踪记录。不要对私人生产站运行验收脚本。
 

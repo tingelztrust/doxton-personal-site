@@ -1,5 +1,5 @@
 // Fixed domestic third-party probes; never expose a site origin.
-import {isGlobalIPv6,isGlobalIP} from '../../runtime/ip.mjs';
+import {isGlobalIPv6,isGlobalIP} from '../../../../services/runtime/ip.mjs';
 export {isGlobalIPv6};
 export const IPV6_PROBE_CN='https://ipv6.ddnspod.com/';
 export const IPV4_PROBE_CN='https://ipv4.ddnspod.com/';

@@ -4,8 +4,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from deployment import make_compose,nginx_config
 from migrations import migrate_schema
+from wizard import complete_inputs
+from remote_auth import RemoteAdmin
 ROOT=Path(__file__).resolve().parents[1]
-IMAGE='personal-site:0.1.0-rc.2'
+IMAGE='personal-site:0.1.0-rc.3'
 DEFAULT_ADMIN_EMAIL='admin@example.com'
 DEFAULT_ADMIN_PASSWORD='admin'
 def run(args,**kw):return subprocess.run([str(x) for x in args],check=True,**kw)
@@ -26,24 +28,25 @@ def wait_site(url,timeout=420):
         time.sleep(3)
     raise RuntimeError('Site not ready. Run ./site logs and ./site status; previous site/data were preserved.')
 def sync_edge(state,c,secret):
-    edge=c['edge_admin'];key=state/'edge_key';control=state/'ssh-control';known=state/'edge_known_hosts'
-    ssh=['ssh','-o','StrictHostKeyChecking=accept-new','-o','UserKnownHostsFile='+str(known),'-o','ControlMaster=auto','-o','ControlPersist=60','-o','ControlPath='+str(control)]
+    key=state/'edge_key';admin_key=state/'admin_key';remote=RemoteAdmin(state,c['edge_admin'])
     try:
-        run([*ssh,edge,'true'])
-        payload={'project':c['project'],'port':c['edge_port'],'bind':c['edge_bind'],'public_key':key.with_suffix('.pub').read_text(),'bridge_key':secret['BRIDGE_KEY'],'backend':f"{c['bridge_bind']}:{c['bridge_port']}",'receiver':(ROOT/'services/publisher/receiver.py').read_text(),'deployment':(ROOT/'scripts/deployment.py').read_text()}
-        code=(ROOT/'scripts/edge_bootstrap.py').read_text()
-        command=('python3' if edge.startswith('root@') else 'sudo -n python3')+' -c '+shlex.quote(code)
-        run([*ssh,edge,command],input=json.dumps(payload).encode())
-    finally:
-        subprocess.run([*ssh,'-O','exit',edge],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        remote.connect()
+        if not admin_key.exists():run(['ssh-keygen','-q','-t','ed25519','-N','','-C','personal-site-installer','-f',admin_key])
+        payload={'project':c['project'],'port':c['edge_port'],'bind':c['edge_bind'],'public_key':key.with_suffix('.pub').read_text(),'admin_public_key':admin_key.with_suffix('.pub').read_text(),'admin_user':c['edge_admin'].split('@',1)[0],'bridge_key':secret['BRIDGE_KEY'],'backend':f"{c['bridge_bind']}:{c['bridge_port']}",'receiver':(ROOT/'services/publisher/receiver.py').read_text(),'deployment':(ROOT/'scripts/deployment.py').read_text()}
+        remote.run_privileged((ROOT/'scripts/edge_bootstrap.py').read_text(),payload,ensure=(ROOT/'scripts/ensure-host.sh').read_text())
+        for path in [key,state/'edge_known_hosts']:
+            if os.getuid()==0:os.chown(path,1000,1000)
+            elif os.getuid()!=1000:run(['sudo','chown','1000:1000',path])
+    finally:remote.close()
 
 def install(args):
     state=ROOT/'.site';state.mkdir(mode=0o700,exist_ok=True);state.chmod(0o700)
     if (state/'settings.json').exists():
         c=json.loads((state/'settings.json').read_text());c['image']=IMAGE;private(state/'settings.json',json.dumps(c,ensure_ascii=False,indent=2));print('Existing installation: configuration and content preserved; source release image selected.')
     else:
-        mode=args.mode or ('split' if input('部署方式：1 单机整合 / 2 双端隔离 [1]：').strip()=='2' else 'single')
-        origin=args.url or input('网站访问地址（例如 http://服务器IP:8080）：').strip()
+        complete_inputs(args)
+        mode=args.mode
+        origin=args.url
         u=urlsplit(origin)
         if u.scheme!='http' or not u.hostname or u.path not in ('','/') or u.query or u.fragment or u.username:raise ValueError('This release installer requires an http:// origin. For private verification use a Tailscale IP; do not publish HTTP admin on the Internet.')
         origin=origin.rstrip('/');port=args.port or (u.port if mode=='single' else 8081) or 80
@@ -54,7 +57,7 @@ def install(args):
         secret={k:secrets.token_hex(32) for k in ('DB_PASSWORD','PAYLOAD_SECRET','GUESTBOOK_INTERNAL_KEY','BRIDGE_KEY')}
         private(state/'secrets.env',''.join(f'{k}={v}\n' for k,v in secret.items()))
         if mode=='split':
-            edge=args.edge or input('前台 SSH 地址（例如 root@前台IP）：').strip()
+            edge=args.edge
             if not re.fullmatch(r'[a-zA-Z0-9_.-]+@[a-zA-Z0-9.-]+',edge):raise ValueError('Use user@host for edge SSH')
             host=edge.split('@',1)[1];backend=args.bridge_host or address_for(host);bridge_port=args.bridge_port
             c.update(bridge_bind=backend,bridge_port=bridge_port,edge_target='ps-'+project+'@'+host,edge_admin=edge,edge_port=u.port or 80,edge_bind=args.edge_bind or '0.0.0.0')
@@ -98,6 +101,8 @@ def install(args):
     compose(state,'exec','-T','nginx','nginx','-t')
     compose(state,'exec','-T','nginx','nginx','-s','reload')
     wait_site(c['origin'])
+    with urllib.request.urlopen(c['origin']+'/api/site/config',timeout=20) as response:
+        if response.status!=200:raise RuntimeError('前台与内容端的动态 API 未连通')
     print('安装验收：网站首页 HTTP 200，Payload 和发布器已启动。')
     print('网站：'+c['origin']);print('后台：'+c['admin_url']+'/admin');print('管理员初始凭据仅存于 '+str(state/'access.txt'))
 def main():

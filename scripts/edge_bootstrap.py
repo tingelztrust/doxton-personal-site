@@ -5,6 +5,19 @@ def main():
     d=json.load(sys.stdin);project=d['project']
     if os.geteuid()!=0:raise SystemExit('Edge installation requires root SSH or passwordless sudo')
     if not re.fullmatch('[a-z][a-z0-9-]{2,25}',project):raise ValueError('Invalid project')
+    admin_key=d.get('admin_public_key')
+    if admin_key:
+        import ipaddress
+        if not re.fullmatch(r'ssh-ed25519 [A-Za-z0-9+/=]+(?: [^\r\n]*)?',admin_key.strip()):raise ValueError('Invalid administrator public key')
+        source=os.environ.get('PS_ADMIN_SOURCE','');ipaddress.ip_address(source)
+        account=pwd.getpwnam(d['admin_user']);home=Path(account.pw_dir);ssh=home/'.ssh';ssh.mkdir(mode=0o700,exist_ok=True);os.chown(ssh,account.pw_uid,account.pw_gid)
+        auth=ssh/'authorized_keys';previous=auth.read_text() if auth.exists() else ''
+        line='from="'+source+'",restrict '+admin_key.strip()
+        if line not in previous.splitlines():
+            backup=ssh/('authorized_keys.before-personal-site-'+project)
+            if auth.exists() and not backup.exists():backup.write_text(previous);backup.chmod(0o600);os.chown(backup,account.pw_uid,account.pw_gid)
+            auth.write_text(previous+('' if not previous or previous.endswith('\n') else '\n')+line+'\n')
+        auth.chmod(0o600);os.chown(auth,account.pw_uid,account.pw_gid)
     root=Path('/srv/personal-site-edge-'+project);root.mkdir(parents=True,exist_ok=True);root.chmod(0o755)
     (root/'deployment.py').write_text(d['deployment'])
     sys.path.insert(0,str(root));from deployment import edge_compose,nginx_config

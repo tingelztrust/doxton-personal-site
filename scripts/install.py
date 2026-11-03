@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse,getpass,json,os,re,secrets,shlex,socket,subprocess,sys,time,urllib.request
+import argparse,getpass,json,os,re,secrets,shlex,shutil,socket,subprocess,sys,time,urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 from deployment import make_compose,nginx_config
@@ -11,6 +11,10 @@ IMAGE='personal-site:0.1.0-rc.3'
 DEFAULT_ADMIN_EMAIL='admin@example.com'
 DEFAULT_ADMIN_PASSWORD='admin'
 def run(args,**kw):return subprocess.run([str(x) for x in args],check=True,**kw)
+def ensure_build_capacity():
+    root=subprocess.check_output(['docker','info','--format','{{.DockerRootDir}}'],text=True).strip()
+    free=shutil.disk_usage(root).free
+    if free<3*1024**3:raise RuntimeError(f'Docker 数据分区空间不足：剩余 {free/1024**3:.2f} GiB，全量源码构建至少预留 3 GiB。未删除现有镜像、服务或数据。')
 def private(path,text):
     path.parent.mkdir(parents=True,exist_ok=True)
     if path.exists():path.read_bytes()
@@ -84,6 +88,7 @@ def install(args):
             else:run(['sudo','chown','1000:1000',p])
         p.chmod(0o755 if name.startswith('publish') else 0o750)
     if subprocess.run(['docker','image','inspect',c['image']],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode or args.rebuild:
+        ensure_build_capacity()
         run(['docker','build','--progress=plain','-t',c['image'],'.'],cwd=ROOT)
     compose(state,'up','-d','postgres')
     deadline=time.monotonic()+120

@@ -3,7 +3,7 @@ import json,os,pwd,re,subprocess,sys
 from pathlib import Path
 def main():
     d=json.load(sys.stdin);project=d['project']
-    if os.geteuid()!=0:raise SystemExit('Edge installation requires root SSH or passwordless sudo')
+    if os.geteuid()!=0:raise SystemExit('前台安装需要 root 权限，请使用 root 或具有 sudo 权限的 SSH 账号')
     if not re.fullmatch('[a-z][a-z0-9-]{2,25}',project):raise ValueError('Invalid project')
     admin_key=d.get('admin_public_key')
     if admin_key:

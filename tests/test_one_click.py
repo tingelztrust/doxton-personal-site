@@ -55,4 +55,29 @@ class BootstrapCheckout(unittest.TestCase):
    second=subprocess.run(command,env=env,capture_output=True,text=True);self.assertEqual(second.returncode,0,second.stderr);self.assertEqual((destination/'.site/sentinel').read_text(),'preserve-me')
    env['UNIT_DIRTY']='1';dirty=subprocess.run(command,env=env,capture_output=True,text=True);self.assertNotEqual(dirty.returncode,0);self.assertIn('本地修改',dirty.stdout)
 
+
+class PrivilegedSystemPath(unittest.TestCase):
+ def test_root_command_finds_useradd_even_when_ssh_path_excludes_sbin(self):
+  import os,subprocess,tempfile
+  from unittest.mock import patch
+  if not Path('/usr/sbin/useradd').exists():self.skipTest('Linux shadow utilities are required')
+  spec=importlib.util.spec_from_file_location('ps_remote_path',SCRIPTS/'remote_auth.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+  real_run=subprocess.run
+  def local_ssh(command,**kwargs):return real_run(['sh','-c',command[-1]],input=kwargs.get('input'),env=dict(os.environ,PATH='/usr/bin:/bin'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+  with tempfile.TemporaryDirectory() as temp,patch.object(module.subprocess,'run',side_effect=local_ssh):
+   try:module.RemoteAdmin(temp,'root@example.invalid').run_privileged("import shutil,sys;sys.exit(0 if shutil.which('useradd') else 7)",{})
+   except RuntimeError as error:self.fail('Privileged installer did not normalize its system PATH: '+str(error))
+
+
+class BuildDiskSafety(unittest.TestCase):
+ def test_insufficient_docker_disk_space_is_rejected_before_building(self):
+  from unittest.mock import patch
+  sys.path.insert(0,str(SCRIPTS))
+  spec=importlib.util.spec_from_file_location('ps_install_space',SCRIPTS/'install.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+  self.assertTrue(hasattr(module,'ensure_build_capacity'),'Missing pre-build Docker disk guard')
+  with patch.object(module.subprocess,'check_output',return_value='/var/lib/docker'),patch.object(module.shutil,'disk_usage') as usage:
+   usage.return_value.free=1024**3
+   with self.assertRaisesRegex(RuntimeError,'空间不足'):module.ensure_build_capacity()
+   usage.return_value.free=4*1024**3;module.ensure_build_capacity()
+
 if __name__=='__main__':unittest.main()

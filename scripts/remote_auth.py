@@ -37,7 +37,7 @@ class RemoteAdmin:
             result=subprocess.run(password_command(fd,[*self.options,'-o','PubkeyAuthentication=no',self.target,'true']),pass_fds=(fd,))
         if result.returncode:raise RuntimeError('前台 SSH 认证失败；已停止，不重试密码。请确认账号、密码和服务器是否允许密码登录。')
     def run_privileged(self,code,payload,ensure=''):
-        command='set -eu\n'+ensure+'\nexec python3 -c '+shlex.quote(code)
+        command='export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\nset -eu\n'+ensure+'\nexec python3 -c '+shlex.quote(code)
         data=json.dumps(payload).encode()
         prefix='export PS_ADMIN_SOURCE="${SSH_CONNECTION%% *}"\n'
         if not self.target.startswith('root@'):

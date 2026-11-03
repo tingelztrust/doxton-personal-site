@@ -35,7 +35,7 @@ if [[ -e $dest ]]; then
 else
  git "${git_auth[@]}" clone --branch "$ref" --single-branch "$url" "$dest"
 fi
-git -C "$dest" config --local credential.https://github.com.helper ''
+git -C "$dest" config --local --replace-all credential.https://github.com.helper ''
 git -C "$dest" config --local --add credential.https://github.com.helper "$helper"
 printf '源码已就绪：%s
 ' "$dest"

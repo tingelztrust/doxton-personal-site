@@ -80,4 +80,23 @@ class BuildDiskSafety(unittest.TestCase):
    with self.assertRaisesRegex(RuntimeError,'空间不足'):module.ensure_build_capacity()
    usage.return_value.free=4*1024**3;module.ensure_build_capacity()
 
+
+class RepeatedCredentialSetup(unittest.TestCase):
+ def test_repeated_bootstrap_replaces_existing_multivalue_local_helper(self):
+  import os,shutil,subprocess,tempfile
+  with tempfile.TemporaryDirectory() as temp:
+   root=Path(temp);destination=root/'site';tools=root/'tools';tools.mkdir();real=shutil.which('git')
+   subprocess.run([real,'init','--quiet',str(destination)],check=True)
+   key='credential.https://github.com.helper'
+   for value in ['', '!gh auth git-credential']:subprocess.run([real,'-C',str(destination),'config','--local','--add',key,value],check=True)
+   (destination/'install.sh').write_text('#!/bin/sh'+chr(10)+'exit 0'+chr(10))
+   gh=tools/'gh';gh.write_text('#!/bin/sh'+chr(10)+'exit 0'+chr(10));gh.chmod(0o755)
+   shim='import subprocess,sys'+chr(10)+'a=sys.argv[1:]'+chr(10)+"if 'config' in a:sys.exit(subprocess.call(["+repr(real)+",*a]))"+chr(10)+"if 'get-url' in a:print('https://github.com/tingelztrust/personal-site.git')"+chr(10)
+   git=tools/'git';git.write_text('#!'+sys.executable+chr(10)+shim);git.chmod(0o755)
+   env=dict(os.environ,HOME=str(root),PATH=str(tools)+os.pathsep+os.environ['PATH'],PERSONAL_SITE_HOME=str(destination))
+   for attempt in range(2):
+    result=subprocess.run(['bash',str(SCRIPTS.parent/'bootstrap.sh'),'--mode','single'],env=env,capture_output=True,text=True)
+    self.assertEqual(result.returncode,0,result.stderr)
+   values=subprocess.check_output([real,'-C',str(destination),'config','--local','--get-all',key],text=True).splitlines();self.assertEqual(values,['','!gh auth git-credential'])
+
 if __name__=='__main__':unittest.main()

@@ -4,6 +4,10 @@ import argparse,json,os,shutil,subprocess,tarfile,tempfile,time,urllib.request
 from pathlib import Path
 from deployment import make_compose,nginx_config
 ROOT=Path(__file__).resolve().parents[1]
+def isolated_settings(previous,args):
+ c={key:value for key,value in previous.items() if key not in ('public_domain','public_ip')}
+ c.update(mode='single',origin=args.url,admin_url=args.url,port=args.port,bind=args.bind,project=args.project)
+ return c
 def main():
  p=argparse.ArgumentParser();p.add_argument('archive');p.add_argument('--to',required=True);p.add_argument('--url',required=True);p.add_argument('--bind',default='127.0.0.1');p.add_argument('--port',type=int,required=True);p.add_argument('--project',default='site-restored');a=p.parse_args()
  target=Path(a.to).resolve();state=target/'.site'
@@ -18,7 +22,7 @@ def main():
    temp=Path(temp);tar.extractall(temp,members=members,filter='data')
    for name in ['settings.json','secrets.env','access.txt']:
     if (temp/'config'/name).exists():shutil.copy2(temp/'config'/name,state/name);(state/name).chmod(0o600)
-   c=json.loads((state/'settings.json').read_text());c.update(mode='single',origin=a.url,admin_url=a.url,port=a.port,bind=a.bind,project=a.project)
+   c=isolated_settings(json.loads((state/'settings.json').read_text()),a)
    (state/'settings.json').write_text(json.dumps(c,indent=2));secret=dict(line.split('=',1) for line in (state/'secrets.env').read_text().splitlines() if '=' in line)
    (state/'nginx.conf').write_text(nginx_config('runtime:4322',secret['BRIDGE_KEY'],True));(state/'nginx.conf').chmod(0o600)
    (state/'data').mkdir();shutil.copytree(temp/'media',state/'data/media');(state/'data/publish/site').mkdir(parents=True)

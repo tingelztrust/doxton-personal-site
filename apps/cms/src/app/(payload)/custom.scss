@@ -7,6 +7,10 @@
 .tt-workbench__actions { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.3rem 0 1.8rem; }
 .tt-workbench__actions a { padding:.75rem 1.05rem; border:1px solid var(--theme-elevation-200); border-radius:7px; text-decoration:none; }
 .tt-workbench__actions .tt-workbench__primary { background:var(--theme-elevation-900); color:var(--theme-elevation-0); }
+.tt-workbench__guide { margin:0 0 1.2rem; padding:.8rem 1.05rem; border:1px solid var(--theme-elevation-200); border-radius:8px; }
+.tt-workbench__guide summary { cursor:pointer; font-weight:600; }
+.tt-workbench__guide ol { margin:.8rem 0 .2rem; padding-inline-start:1.4rem; line-height:1.7; }
+.tt-workbench__guide li+li { margin-block-start:.4rem; }
 .tt-workbench__status { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1.2rem; }
 .tt-workbench__status>div,.tt-site-health { min-width:0; padding:1.4rem; border:1px solid var(--theme-elevation-150); border-radius:10px; background:var(--theme-elevation-50); }
 .tt-workbench__status p { line-height:1.7; color:var(--theme-elevation-650); font-size:.86rem; }

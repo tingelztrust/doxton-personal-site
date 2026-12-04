@@ -23,10 +23,18 @@ def ensure_sshpass():
 class RemoteAdmin:
     def __init__(self,state,target,port=22):
         self.state=Path(state);self.target=target;self.password=None
-        if not re.fullmatch(r'[a-zA-Z0-9_.-]+@[a-zA-Z0-9.-]+',target):raise ValueError('前台 SSH 地址必须是账号@IP或主机名')
-        self.options=['ssh','-p',str(port),'-o','ConnectTimeout=12','-o','NumberOfPasswordPrompts=1','-o','StrictHostKeyChecking=accept-new','-o','UserKnownHostsFile='+str(self.state/'edge_known_hosts'),'-o','ControlMaster=auto','-o','ControlPersist=60','-o','ControlPath='+str(self.state/'ssh-control')]
+        if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*',target):raise ValueError('前台 SSH 地址必须是账号@IP或主机名')
+        self.control_dir=None
+        self.options=['ssh','-p',str(port),'-o','ConnectTimeout=12','-o','NumberOfPasswordPrompts=1','-o','StrictHostKeyChecking=accept-new','-o','UserKnownHostsFile='+str(self.state/'edge_known_hosts')]
         if (self.state/'admin_key').exists():self.options+=['-i',str(self.state/'admin_key')]
     def connect(self):
+        if self.control_dir is None:
+            # Unix sockets have a byte limit, including OpenSSH's temporary suffix.
+            # A ZIP can be extracted many folders deep or under a Unicode path.
+            base=tempfile.gettempdir()
+            if len(os.fsencode(base))>65:base='/tmp'
+            self.control_dir=Path(tempfile.mkdtemp(prefix='ps-ssh-',dir=base))
+            self.options+=['-o','ControlMaster=auto','-o','ControlPersist=60','-o','ControlPath='+str(self.control_dir/'s')]
         probe=subprocess.run([*self.options,'-o','BatchMode=yes',self.target,'true'],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
         if probe.returncode==0:return
         if 'Permission denied' not in probe.stderr:raise RuntimeError('前台连接失败（非密码错误）：'+probe.stderr.strip())
@@ -62,5 +70,10 @@ SUDO_ASKPASS="$tmp/askpass" sudo -A env PS_ADMIN_SOURCE="${SSH_CONNECTION%% *}" 
         result=subprocess.run([*self.options,self.target,'sh -c '+shlex.quote(prefix+command)],input=data)
         if result.returncode:raise RuntimeError('前台自动安装失败（SSH 登录已通过）；请检查上方依赖/权限/端口错误。没有保存 SSH/sudo 密码。')
     def close(self):
-        subprocess.run([*self.options,'-O','exit',self.target],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         self.password=None
+        if self.control_dir is not None:
+            try:subprocess.run([*self.options,'-O','exit',self.target],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            finally:
+                shutil.rmtree(self.control_dir)
+                self.control_dir=None
+                del self.options[-6:]

@@ -3,8 +3,14 @@ import json,os,subprocess,sys
 from pathlib import Path
 r=Path(__file__).resolve().parent;s=r/'.site'
 if s.exists() and not os.access(s,os.R_OK|os.X_OK):os.execvp('sudo',['sudo',sys.executable,str(r/'site'),*sys.argv[1:]])
-if not (s/'compose.json').exists():raise SystemExit('尚未安装：先运行 ./install.sh')
 cmd=sys.argv[1] if len(sys.argv)>1 else 'status'
+if cmd=='login':
+ access=s/'access.txt'
+ if not (s/'initialized').exists() and not access.is_file():raise SystemExit('没有找到登录资料。请回原来的安装目录，或先运行 bash install.sh。')
+ if not access.is_file():raise SystemExit('初始登录资料已移走，请使用你后来保存的密码。')
+ print(access.read_text(),end='')
+ raise SystemExit(0)
+if cmd!='restore' and not (s/'compose.json').exists():raise SystemExit('尚未安装：先运行 bash install.sh')
 a=['docker','compose','--env-file',str(s/'secrets.env'),'-f',str(s/'compose.json')]
 if cmd=='status':
  subprocess.run(a+['ps'],check=True)
@@ -15,4 +21,4 @@ elif cmd=='stop':subprocess.run(a+['stop'],check=True)
 elif cmd=='start':subprocess.run(a+['up','-d'],check=True)
 elif cmd=='backup':subprocess.run(['python3',str(r/'scripts/backup.py'),*sys.argv[2:]],check=True)
 elif cmd=='restore':subprocess.run(['python3',str(r/'scripts/restore.py'),*sys.argv[2:]],check=True)
-else:raise SystemExit('用法：./site status | logs [服务] | start | stop | backup | restore')
+else:raise SystemExit('用法：python3 site login | status | logs [服务] | start | stop | backup | restore')

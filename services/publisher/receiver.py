@@ -21,6 +21,8 @@ def publish(root,source,digest):
     if not re.fullmatch(r'[a-f0-9]{64}',digest):raise ValueError('Invalid digest')
     with lock(root):
         releases=root/'releases';releases.mkdir(exist_ok=True)
+        # Nginx runs as a different user from the restricted SSH publisher.
+        releases.chmod(0o755)
         with tempfile.TemporaryFile() as stream:
             total=0;sha=hashlib.sha256()
             while True:
@@ -45,6 +47,8 @@ def publish(root,source,digest):
                         with tar.extractfile(entry) as content,target.open('xb') as output:shutil.copyfileobj(content,output)
                         target.chmod(0o644)
                 if not (stage/'index.html').is_file():raise ValueError('Missing home page')
+                for parent,dirs,_ in os.walk(stage):
+                    for dirname in dirs:(Path(parent)/dirname).chmod(0o755)
                 stage.chmod(0o755)
                 name=f'{time.time_ns()}-{digest[:12]}'
                 os.replace(stage,releases/name)

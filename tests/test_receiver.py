@@ -1,4 +1,4 @@
-import unittest,tempfile,tarfile,io,hashlib,importlib.util
+import unittest,tempfile,tarfile,io,hashlib,importlib.util,os
 from pathlib import Path
 spec=importlib.util.spec_from_file_location('receiver',Path(__file__).parents[1]/'services/publisher/receiver.py');mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
 def archive(files):
@@ -22,3 +22,13 @@ class Releases(unittest.TestCase):
  def test_wrong_digest_cannot_publish(self):
   with tempfile.TemporaryDirectory() as root:
    with self.assertRaises(ValueError):mod.publish(Path(root),io.BytesIO(archive({'index.html':'x'})),'0'*64)
+ def test_nginx_can_traverse_a_release_published_with_private_ssh_umask(self):
+  with tempfile.TemporaryDirectory() as root:
+   r=Path(root)
+   b=archive({'index.html':'home','posts/hello/index.html':'article'})
+   previous=os.umask(0o077)
+   try:mod.publish(r,io.BytesIO(b),hashlib.sha256(b).hexdigest())
+   finally:os.umask(previous)
+   for name in ('releases','current','current/posts','current/posts/hello'):
+    self.assertEqual((r/name).stat().st_mode & 0o777,0o755,name)
+   self.assertEqual((r/'current/posts/hello/index.html').stat().st_mode & 0o777,0o644)

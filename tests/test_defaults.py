@@ -1,9 +1,19 @@
-import unittest,sys
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-import install
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+import install  # pyright: ignore[reportMissingImports]
+
+
 class Defaults(unittest.TestCase):
- def test_open_source_bootstrap_defaults(self):
-  self.assertEqual(getattr(install,'DEFAULT_ADMIN_EMAIL',None),'admin@example.com','Default administrator email must match the public template')
-  self.assertEqual(getattr(install,'DEFAULT_ADMIN_PASSWORD',None),'admin')
-if __name__=='__main__':unittest.main()
+    def test_no_shared_default_password(self):
+        self.assertIsNone(getattr(install, 'DEFAULT_ADMIN_PASSWORD', None))
+        init_script = (ROOT / 'scripts/init.ts').read_text()
+        self.assertNotIn("||'admin'", init_script)
+        self.assertIn('Missing administrator credentials', init_script)
+
+
+if __name__ == '__main__':
+    unittest.main()

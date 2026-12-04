@@ -38,7 +38,10 @@ class TransportFailureClassification(unittest.TestCase):
   with tempfile.TemporaryDirectory() as temp:
    with patch.object(module.subprocess,'run') as run,patch.object(module.getpass,'getpass',side_effect=AssertionError('Network error was misclassified as missing password')):
     run.return_value.returncode=255;run.return_value.stderr='ssh: connect to host example.invalid port 22: No route to host'
-    with self.assertRaisesRegex(RuntimeError,'No route to host'):module.RemoteAdmin(temp,'debian@example.invalid').connect()
+    remote=module.RemoteAdmin(temp,'debian@example.invalid')
+    try:
+     with self.assertRaisesRegex(RuntimeError,'No route to host'):remote.connect()
+    finally:remote.close()
 
 
 class BootstrapCheckout(unittest.TestCase):

@@ -14,6 +14,6 @@ if [ "$(id -u)" != 0 ] &&
         exit 1
     fi
     printf '%s\n' '安装涉及 Docker，需要服务器管理员权限。若 sudo 提示密码，请输入你登录这台服务器用的密码。'
-    exec sudo --preserve-env=SSH_CONNECTION sh "$0" "$@"
+    exec sudo --preserve-env=SSH_CONNECTION,SSH_AUTH_SOCK sh "$PWD/install.sh" "$@"
 fi
 exec python3 scripts/install.py "$@"

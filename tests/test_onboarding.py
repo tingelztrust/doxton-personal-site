@@ -1,8 +1,6 @@
 import argparse
 import contextlib
 import io
-import json
-import re
 import shutil
 import socket
 import subprocess
@@ -14,6 +12,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import install   # pyright: ignore[reportMissingImports]
+import remote_auth  # pyright: ignore[reportMissingImports]
 import wizard    # pyright: ignore[reportMissingImports]
 
 
@@ -89,6 +88,22 @@ class GuidedInstall(unittest.TestCase):
             with patch.object(install.subprocess, 'check_output', return_value=''):
                 with self.assertRaisesRegex(ValueError, '端口.*'+str(port)):
                     install.preflight_new(dict(project='isolated-test', mode='single', bind='127.0.0.1', port=port))
+
+    def test_split_control_socket_stays_short_even_in_nested_zip_folder(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(remote_auth.subprocess, 'run') as ssh:
+            state = Path(root) / ('personal-site-from-download-' * 6) / '.site'
+            state.mkdir(parents=True)
+            remote = remote_auth.RemoteAdmin(state, 'owner@example.net')
+            ssh.return_value.returncode = 0
+            try:
+                remote.connect()
+                option = next(arg for arg in ssh.call_args.args[0] if arg.startswith('ControlPath='))
+                control = Path(option.split('=', 1)[1])
+                self.assertLess(len(bytes(control)), 90)  # allow for OpenSSH's temporary suffix
+                self.assertEqual(control.parent.stat().st_mode & 0o777, 0o700)
+            finally:
+                remote.close()
+            self.assertFalse(control.parent.exists())
 
     def test_explicit_noninteractive_port_must_match_the_single_site_url(self):
         args = self.args(mode='single', url='http://127.0.0.1:8080', port=8081)

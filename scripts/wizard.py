@@ -78,12 +78,12 @@ def complete_inputs(args, ask=input, route_for=route_for, *, guided=False):
                 host = answer(ask, '前台服务器的内网/Tailscale IPv4', '', private_ip,
                               '请填前台服务器的私网 IPv4，不能填公网地址。')
                 user = answer(ask, '前台服务器的 SSH 登录名', 'debian',
-                              lambda s: bool(re.fullmatch(r'[a-zA-Z0-9_.-]+', s)), '请填用户名，不用填密码。')
+                              lambda s: bool(re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.-]*', s)), '请填用户名，不用填密码。')
             else:
                 host = ask('前台（出口）服务器 IP：').strip()
                 user = ask('前台 SSH 账号 [debian]：').strip() or 'debian'
             args.edge = user + '@' + host
-        if not re.fullmatch(r'[a-zA-Z0-9_.-]+@[a-zA-Z0-9.-]+', args.edge):
+        if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*', args.edge):
             raise ValueError('前台 SSH 地址格式为 用户@IPv4 或 用户@主机名。')
         host = args.edge.split('@', 1)[1]
         args.admin_host = args.admin_host or route_for(host)

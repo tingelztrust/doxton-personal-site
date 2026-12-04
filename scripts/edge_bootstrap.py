@@ -20,7 +20,7 @@ def main():
         auth.chmod(0o600);os.chown(auth,account.pw_uid,account.pw_gid)
     root=Path('/srv/personal-site-edge-'+project);root.mkdir(parents=True,exist_ok=True);root.chmod(0o755)
     (root/'deployment.py').write_text(d['deployment'])
-    sys.path.insert(0,str(root));from deployment import edge_compose,nginx_config
+    sys.path.insert(0,str(root));from deployment import caddy_config,edge_compose,nginx_config
     account='ps-'+project
     try:uid=pwd.getpwnam(account).pw_uid
     except KeyError:
@@ -33,8 +33,11 @@ def main():
     if not re.fullmatch(r'ssh-ed25519 [A-Za-z0-9+/=]+(?: [^\r\n]*)?',key):raise ValueError('Invalid publication public key')
     auth=ssh/'authorized_keys';auth.write_text(f'restrict,command="/usr/bin/python3 {root}/receiver.py" '+key+'\n');os.chown(auth,uid,gid);auth.chmod(0o600)
     (root/'receiver.py').write_text(d['receiver']);(root/'receiver.py').chmod(0o644)
-    (root/'nginx.conf').write_text(nginx_config(d['backend'],d['bridge_key']));(root/'nginx.conf').chmod(0o600)
-    (root/'compose.json').write_text(json.dumps(edge_compose(root,d['port'],d['bind'],project+'-edge'),indent=2))
+    domain=d.get('public_domain')
+    if domain:
+        (root/'Caddyfile').write_text(caddy_config(domain))
+    (root/'nginx.conf').write_text(nginx_config(d['backend'],d['bridge_key'],https=bool(domain)));(root/'nginx.conf').chmod(0o600)
+    (root/'compose.json').write_text(json.dumps(edge_compose(root,d['port'],d['bind'],project+'-edge',domain=domain),indent=2))
     subprocess.run(['docker','compose','-f',str(root/'compose.json'),'up','-d'],check=True)
     subprocess.run(['docker','compose','-f',str(root/'compose.json'),'exec','-T','nginx','nginx','-t'],check=True)
     subprocess.run(['docker','compose','-f',str(root/'compose.json'),'exec','-T','nginx','nginx','-s','reload'],check=True)

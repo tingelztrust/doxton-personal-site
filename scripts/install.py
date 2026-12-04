@@ -11,16 +11,18 @@ import subprocess
 import sys
 import time
 import urllib.request
+import warnings
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from deployment import make_compose, nginx_config
+from deployment import caddy_config, make_compose, nginx_config
 from migrations import migrate_schema
+from public_dns import domain_name, ensure_record, provider, public_ipv4
 from remote_auth import RemoteAdmin
-from wizard import DEFAULT_EMAIL, complete_inputs, email_ok, private_ip, route_for
+from wizard import DEFAULT_EMAIL, answer, complete_inputs, email_ok, parse_answer, private_ip, route_for
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = 'personal-site:0.1.0-rc.4'
+IMAGE = 'personal-site:0.1.0-rc.5'
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -64,16 +66,25 @@ def compose(state, *args, **kwargs):
     return run([*compose_command(state), *args], **kwargs)
 
 
-def wait_site(url, timeout=420):
+def resolved_addresses(host):
+    return {info[4][0] for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+
+
+def wait_site(url, timeout=420, expected_ip=None):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
+            if expected_ip and resolved_addresses(urlsplit(url).hostname) != {expected_ip}:
+                time.sleep(3)
+                continue
             with HTTP.open(url, timeout=5) as response:
                 if response.status == 200 and b'<html' in response.read(65536).lower():
                     return
         except OSError:
             pass
         time.sleep(3)
+    if expected_ip:
+        raise RuntimeError(f'公网地址 {url} 尚未通过检查。请核对 A 记录只指向 {expected_ip}、没有旧 AAAA/代理、80/443 能从外网访问。单机可运行 python3 site logs tls nginx；双端请在前台看 tls 和 nginx 容器日志。修正后回本目录继续。')
     raise RuntimeError('网站首页还没生成。先运行 python3 site logs publisher 查看原因。')
 
 
@@ -92,6 +103,7 @@ def sync_edge(state, c, secret):
             'bridge_key': secret['BRIDGE_KEY'], 'backend': f"{c['bridge_bind']}:{c['bridge_port']}",
             'receiver': (ROOT / 'services/publisher/receiver.py').read_text(),
             'deployment': (ROOT / 'scripts/deployment.py').read_text(),
+            'public_domain': c.get('public_domain'),
         }
         remote.run_privileged((ROOT / 'scripts/edge_bootstrap.py').read_text(), payload,
                               ensure=(ROOT / 'scripts/ensure-host.sh').read_text())
@@ -114,13 +126,28 @@ def safe_bind(host, value, flag):
 
 
 def new_settings(args):
-    parsed = urlsplit(args.url)
-    if (parsed.scheme != 'http' or not parsed.hostname or parsed.username is not None
-            or ':' in parsed.hostname or parsed.path not in ('', '/') or parsed.query or parsed.fragment):
-        raise ValueError('请用 http://私网IPv4:端口 或 http://私网主机名:端口，不带路径。')
-    url_port = parsed.port if parsed.port is not None else 80
-    origin = args.url.rstrip('/')
+    public = getattr(args, 'public_domain', None)
+    public_ip = None
+    given_ip = getattr(args, 'public_ip', None)
     split = args.mode == 'split'
+    if public:
+        if args.url or (not split and (args.port is not None or args.bind)):
+            raise ValueError('公网域名模式固定使用 80/443；不要同时填写 --url，单机不使用 --port 或 --bind。')
+        public = domain_name(public)
+        public_ip = public_ipv4(given_ip)
+        origin = 'https://' + public
+        url_port = 80
+        hostname = public
+    else:
+        if given_ip:
+            raise ValueError('--public-ip 需与 --public-domain 一起使用。')
+        parsed = urlsplit(args.url)
+        if (parsed.scheme != 'http' or not parsed.hostname or parsed.username is not None
+                or ':' in parsed.hostname or parsed.path not in ('', '/') or parsed.query or parsed.fragment):
+            raise ValueError('请用 http://私网IPv4:端口 或 http://私网主机名:端口，不带路径。')
+        url_port = parsed.port if parsed.port is not None else 80
+        origin = args.url.rstrip('/')
+        hostname = parsed.hostname
     port = args.port if args.port is not None else (8081 if split else url_port)
     if not 1 <= port <= 65535 or not 1 <= url_port <= 65535:
         raise ValueError('端口应为 1 到 65535。')
@@ -129,8 +156,8 @@ def new_settings(args):
     project = args.project or 'personal-site'
     if not re.fullmatch(r'[a-z][a-z0-9-]{2,25}', project):
         raise ValueError('--project 需要 3–26 个小写字母、数字或连字符，以字母开头。')
-    admin_host = args.admin_host if split else parsed.hostname
-    bind = safe_bind(admin_host, args.bind, '--bind')
+    admin_host = args.admin_host if split else hostname
+    bind = '0.0.0.0' if public and not split else safe_bind(admin_host, args.bind, '--bind')
     settings: dict = dict(mode=args.mode, project=project, origin=origin,
                     admin_url=f'http://{admin_host}:{port}' if split else origin,
                     port=port, bind=bind, image=IMAGE)
@@ -138,9 +165,14 @@ def new_settings(args):
         host = args.edge.split('@', 1)[1]
         if not 1 <= args.bridge_port <= 65535:
             raise ValueError('--bridge-port 应为 1 到 65535。')
-        settings.update(bridge_bind=args.bridge_host or route_for(host), bridge_port=args.bridge_port,
+        bridge = args.bridge_host or route_for(host)
+        if public and not all(private_ip(socket.gethostbyname(address)) for address in (bind, admin_host, bridge, host)):
+            raise ValueError('双端公网模式只公开前台；两机的 SSH、后台和动态接口要用私网地址。')
+        settings.update(bridge_bind=bridge, bridge_port=args.bridge_port,
                         edge_target=f'ps-{project}@{host}', edge_admin=args.edge, edge_port=url_port,
-                        edge_bind=safe_bind(host, args.edge_bind, '--edge-bind'))
+                        edge_bind='0.0.0.0' if public else safe_bind(host, args.edge_bind, '--edge-bind'))
+    if public:
+        settings.update(public_domain=public,public_ip=public_ip)
     return settings
 
 
@@ -152,6 +184,8 @@ def preflight_new(c):
     bindings = [(c['bind'], c['port'])]
     if c['mode'] == 'split':
         bindings.append((c['bridge_bind'], c['bridge_port']))
+    elif c.get('public_domain'):
+        bindings.append((c['bind'], 443))
     if len(set(bindings)) != len(bindings):
         raise ValueError('内容端的后台端口和动态接口端口不能相同。')
     for ip, port in bindings:
@@ -183,7 +217,47 @@ def show_plan(c, email, existing):
         print(f'  管理员邮箱：{email}')
     if c['mode'] == 'split':
         print(f"  前台 SSH：{c['edge_admin']}（如需密码，会单独提示，不会回显）")
-    print('  确认后才准备 Docker 依赖和站点；不会开路由器端口或配置 HTTPS。')
+    if c.get('public_domain'):
+        print(f"  公网 DNS 记录：{c['public_domain']} → {c['public_ip']}（A 记录）。网站入口将使用公网 80/443。")
+        print('  会自动申请和续签 HTTPS 证书，不会修改云安全组、路由器或系统防火墙。')
+    else:
+        print('  确认后才准备 Docker 依赖和站点。局域网模式不会开放公网入口。')
+
+
+def setup_dns(c, ask=None):
+    domain, ip = c['public_domain'], c['public_ip']
+    print(f'网站需要一条 DNS 记录：{domain} → {ip}（A 记录）。在实际负责解析这个域名的平台操作。')
+    if ask is None:
+        return
+    print('  1 我自己加 / 已添加（推荐，不需要密钥）\n  2 阿里云 AccessKey\n'
+          '  3 华为云 AK/SK\n  4 Cloudflare API Token\n  5 华为云 IAM Token（已有时可用）')
+    option = answer(ask, '选域名解析方式', '1', lambda s: s in ('1','2','3','4','5'), '请输入 1 到 5。')
+    if option == '1':
+        print('请在域名控制台添加 A 记录；已有相同记录不用再加。若使用 Cloudflare，请选「仅 DNS」。')
+        ask('在控制台保存后按回车继续：')
+        return
+    root = parse_answer(ask, 'DNS 控制台里的托管域名（例如 example.com）：', domain_name)
+    methods = {'2':('aliyun', ('AccessKey ID','AccessKey Secret')),
+               '3':('huawei', ('Access Key ID','Secret Access Key')),
+               '4':('cloudflare', ('API Token',)), '5':('huaweitoken', ('IAM Token',))}
+    method, labels = methods[option]
+    if not sys.stdin.isatty():
+        raise ValueError('请输入凭据前，先用本机终端或 SSH 终端打开向导；不从管道接收 DNS 密钥。')
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', getpass.GetPassWarning)
+        try:
+            values = tuple(getpass.getpass(label + '（不显示、不保存）：').strip() for label in labels)
+        except getpass.GetPassWarning:
+            raise ValueError('当前终端无法隐藏输入，已停止读取凭据。请换终端或选手动添加。') from None
+    if not all(values):
+        raise ValueError('凭据不能为空。也可以重开向导，选择手动添加。')
+    if option == '3':
+        values += (ask('华北-北京四项目 ID（没有或不清楚直接回车）：').strip(),)
+    read, create = provider(method, root, domain, *values)
+    if ensure_record(read, create, ip):
+        print('已新增并从域名商接口读回 A 记录。等公网 DNS 生效后才能拿到证书。')
+    else:
+        print('已有相同 A 记录，未修改。')
 
 
 def install(args, *, guided=False, ask=input):
@@ -193,10 +267,13 @@ def install(args, *, guided=False, ask=input):
     password = ''
     if existing:
         c = json.loads(settings.read_text())
+        if getattr(args, 'public_domain', None) and (domain_name(args.public_domain) != c.get('public_domain')
+                or public_ipv4(args.public_ip) != c.get('public_ip')):
+            raise ValueError('这个目录已经装过站点。不能通过重跑安装切换公网模式或修改域名、IP。')
         c['image'] = IMAGE
         email = None
     else:
-        complete_inputs(args, ask=ask if guided else None, guided=guided)
+        complete_inputs(args, ask=ask if guided else None, guided=guided, offer_public=True)
         c = new_settings(args)
         email = args.email or DEFAULT_EMAIL
         if not email_ok(email):
@@ -215,6 +292,8 @@ def install(args, *, guided=False, ask=input):
     ensure_host()
     if not existing:
         preflight_new(c)
+        if c.get('public_domain'):
+            setup_dns(c, ask if guided else None)
     state.mkdir(mode=0o700, exist_ok=True)
     state.chmod(0o700)
     if not existing:
@@ -225,7 +304,10 @@ def install(args, *, guided=False, ask=input):
     secret = dict(line.split('=', 1) for line in (state / 'secrets.env').read_text().splitlines() if '=' in line)
     if c['mode'] == 'split':
         sync_edge(state, c, secret)
-    private(state / 'nginx.conf', nginx_config('runtime:4322', secret['BRIDGE_KEY'], cms=True))
+    local_tls = bool(c.get('public_domain') and c['mode'] == 'single')
+    if local_tls:
+        private(state / 'Caddyfile', caddy_config(c['public_domain']))
+    private(state / 'nginx.conf', nginx_config('runtime:4322', secret['BRIDGE_KEY'], cms=True, https=local_tls))
     private(state / 'compose.json', json.dumps(make_compose(state, c), indent=2))
     for name in ('media', 'publish', 'publish/site'):
         path = state / 'data' / name
@@ -274,7 +356,9 @@ def install(args, *, guided=False, ask=input):
     compose(state, 'exec', '-T', 'nginx', 'nginx', '-s', 'reload')
 
     progress(6, '检查网站首页、公开接口和后台登录页')
-    wait_site(c['origin'])
+    if c.get('public_domain'):
+        print('正在等待 DNS 生效和 HTTPS 证书。首次申请可能需要等几分钟。', flush=True)
+    wait_site(c['origin'], expected_ip=c.get('public_ip'))
     try:
         with HTTP.open(c['origin'] + '/api/site/config', timeout=20) as response:
             if response.status != 200 or not isinstance(json.load(response), dict):
@@ -289,9 +373,11 @@ def install(args, *, guided=False, ask=input):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='安装个人网站（局域网或 Tailscale）。不带参数时进入引导。')
+    parser = argparse.ArgumentParser(description='安装个人网站（局域网或公网域名 HTTPS）。不带参数时进入引导。')
     parser.add_argument('--mode', choices=['single', 'split'], help='单机 / 双端')
     parser.add_argument('--url', help='网站 HTTP 地址，包含实际端口')
+    parser.add_argument('--public-domain', help='公网网站域名（命令行方式请先手动添加 DNS A 记录）')
+    parser.add_argument('--public-ip', help='域名指向的服务器公网 IPv4')
     parser.add_argument('--project', help='Docker 项目名；同一台机器装多个站时要分别指定')
     parser.add_argument('--port', type=int, help='内容端监听端口')
     parser.add_argument('--bind', help='内容端监听的 IPv4')
@@ -311,7 +397,7 @@ def main():
     except (KeyboardInterrupt, EOFError):
         print('\n安装已中断；若已经开始写入，可回这个目录继续。', file=sys.stderr)
         raise SystemExit(130) from None
-    except (ValueError, RuntimeError, OSError, subprocess.CalledProcessError) as exc:
+    except (ValueError, RuntimeError, OSError, subprocess.CalledProcessError, KeyError) as exc:
         print(f'安装未完成：{exc}\n请先看上面的错误，不要删除 .site；修复后在同一个目录再次运行。', file=sys.stderr)
         raise SystemExit(1) from None
 

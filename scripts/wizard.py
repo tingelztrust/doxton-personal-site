@@ -3,7 +3,8 @@ import ipaddress
 import os
 import re
 import socket
-import subprocess
+
+from public_dns import domain_name, public_ipv4
 
 DEFAULT_EMAIL = 'admin@example.com'
 PRIVATE_NETWORKS = tuple(map(ipaddress.IPv4Network, (
@@ -30,12 +31,6 @@ def route_for(host):
 
 
 def local_ip():
-    try:
-        result = subprocess.run(['tailscale', 'ip', '-4'], capture_output=True, text=True, timeout=3)
-        if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.strip().splitlines()[0]
-    except (OSError, subprocess.TimeoutExpired):
-        pass
     connection = os.environ.get('SSH_CONNECTION', '').split()
     if len(connection) == 4 and private_ip(connection[2]):
         return connection[2]
@@ -57,7 +52,15 @@ def port_ok(value):
     return value.isascii() and value.isdecimal() and len(value) <= 5 and 1 <= int(value) <= 65535
 
 
-def complete_inputs(args, ask=input, route_for=route_for, *, guided=False):
+def parse_answer(ask, prompt, parse):
+    while True:
+        try:
+            return parse(ask(prompt))
+        except ValueError as exc:
+            print(exc)
+
+
+def complete_inputs(args, ask=input, route_for=route_for, *, guided=False, offer_public=False):
     if guided:
         print('\n1/3 选安装方式\n  1 单机：网站和写作后台放在这一台。第一次搭站选它。\n'
               '  2 双端：还需要一台已能通过 SSH 登录的前台服务器。')
@@ -68,14 +71,22 @@ def complete_inputs(args, ask=input, route_for=route_for, *, guided=False):
             raise ValueError('请选择 1（单机）或 2（双端）')
         args.mode = 'single' if choice == '1' else 'split'
     if guided:
-        print('\n2/3 选访问地址\n这版先在局域网或 Tailscale 使用；不自动开公网、域名或 HTTPS。')
+        print('\n2/3 选访问地址')
+    if guided and offer_public and not args.url and not getattr(args, 'public_domain', None):
+        print('  1 只在局域网用：同一网络内用 IP 打开，不需要域名或额外软件。\n'
+              '  2 用域名公开：需要公网 IPv4，且访客可连到服务器 80、443 端口。')
+        access = answer(ask, '选 1 或 2', '1', lambda s: s in ('1', '2'), '请输入 1 或 2。')
+        if access == '2':
+            args.public_domain = parse_answer(ask, '访客打开的网站域名（例如 blog.example.com）：', domain_name)
+            args.public_ip = parse_answer(ask, '提供网站的服务器公网 IPv4：', public_ipv4)
+    public = getattr(args, 'public_domain', None)
 
     if args.mode == 'split':
         if not args.edge:
             if ask is None:
                 raise ValueError('双端需要 --edge 用户@前台地址；也可以在终端直接运行 bash install.sh。')
             if guided:
-                host = answer(ask, '前台服务器的内网/Tailscale IPv4', '', private_ip,
+                host = answer(ask, '前台服务器用于两机互通的私网 IPv4', '', private_ip,
                               '请填前台服务器的私网 IPv4，不能填公网地址。')
                 user = answer(ask, '前台服务器的 SSH 登录名', 'debian',
                               lambda s: bool(re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.-]*', s)), '请填用户名，不用填密码。')
@@ -87,14 +98,15 @@ def complete_inputs(args, ask=input, route_for=route_for, *, guided=False):
             raise ValueError('前台 SSH 地址格式为 用户@IPv4 或 用户@主机名。')
         host = args.edge.split('@', 1)[1]
         args.admin_host = args.admin_host or route_for(host)
-        if guided and not args.url:
+        if guided and not args.url and not public:
             port = answer(ask, '前台网站端口', '8080', port_ok, '端口应为 1 到 65535 的数字。')
             args.url = f'http://{host}:{port}'
-        args.url = args.url or f'http://{host}:8080'
+        if not public:
+            args.url = args.url or f'http://{host}:8080'
         if guided:
             args.bind = args.bind or args.admin_host
             args.edge_bind = args.edge_bind or host
-    elif not args.url:
+    elif not args.url and not public:
         picked = args.bind or local_ip()
         suggested = picked if private_ip(picked) else '127.0.0.1'
         if guided:

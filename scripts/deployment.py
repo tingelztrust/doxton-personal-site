@@ -2,7 +2,25 @@
 from pathlib import Path
 NGINX='nginx:1.28.0-alpine'
 POSTGRES='postgres:17.6-alpine'
+CADDY='caddy:2.11.2-alpine'
 def common(image):return {'image':image,'restart':'unless-stopped','init':True,'logging':{'driver':'json-file','options':{'max-size':'5m','max-file':'2'}}}
+def with_tls(compose,root):
+    compose['services']['nginx'].pop('ports',None)
+    compose['services']['tls']={**common(CADDY),'ports':['80:80','443:443'],
+        'volumes':[root+'/Caddyfile:/etc/caddy/Caddyfile:ro','tls-data:/data','tls-config:/config'],
+        'depends_on':['nginx']}
+    compose['volumes']={'tls-data':{},'tls-config':{}}
+    return compose
+def caddy_config(domain):
+    return f'''{{
+    admin off
+}}
+{domain} {{
+    reverse_proxy nginx:80 {{
+        header_up X-Real-IP {{remote_host}}
+    }}
+}}
+'''
 def make_compose(root,c):
     root=str(Path(root).resolve());data=root+'/data'
     svc={
@@ -18,11 +36,13 @@ def make_compose(root,c):
         svc['runtime']['ports']=[f"{c['bridge_bind']}:{c['bridge_port']}:4322"]
         svc['publisher']['environment']['EDGE_TARGET']=c['edge_target']
         svc['publisher']['volumes']+=[root+'/edge_key:/run/secrets/edge_key:ro',root+'/edge_known_hosts:/run/secrets/edge_known_hosts:ro']
-    return {'name':c['project'],'services':svc}
-def edge_compose(root,port,bind,project):
+    result={'name':c['project'],'services':svc}
+    return with_tls(result,root) if c['mode']=='single' and c.get('public_domain') else result
+def edge_compose(root,port,bind,project,domain=None):
     root=str(Path(root).resolve())
-    return {'name':project,'services':{'nginx':{**common(NGINX),'ports':[f'{bind}:{port}:80'],'volumes':[root+'/nginx.conf:/etc/nginx/conf.d/default.conf:ro',root+'/site:/srv/site:ro']}}}
-def nginx_config(upstream,key,cms=False):
+    result={'name':project,'services':{'nginx':{**common(NGINX),'ports':[f'{bind}:{port}:80'],'volumes':[root+'/nginx.conf:/etc/nginx/conf.d/default.conf:ro',root+'/site:/srv/site:ro']}}}
+    return with_tls(result,root) if domain else result
+def nginx_config(upstream,key,cms=False,https=False):
     text='''server {
  listen 80; server_name _;
  resolver 127.0.0.11 valid=10s ipv6=off;
@@ -62,4 +82,7 @@ def nginx_config(upstream,key,cms=False):
         # Only safe originless requests receive a local origin; preserve foreign Origin.
         text = 'map "$request_method:$http_origin:$http_sec_fetch_site" $cms_auth_origin {\n default $http_origin;\n "~^(GET|HEAD)::(same-origin|same-site|none)?$" "$scheme://$http_host";\n}\n' + text
         text = text.replace('proxy_pass http://$cms_backend;', 'proxy_pass http://$cms_backend; proxy_set_header Origin $cms_auth_origin;')
+    if https:
+        # This Nginx has no host port; its only public ingress is the TLS container.
+        text=text.replace('$scheme','https').replace('X-Real-IP $remote_addr','X-Real-IP $http_x_real_ip')
     return text

@@ -17,7 +17,7 @@
 3. 添加记录：类型 **A**，主机记录填 `blog`，记录值填服务器公网 IPv4，线路和 TTL 保持默认。用 `example.com` 本身时，阿里云填 `@`，华为云留空。Cloudflare 的 `Proxy status` 选 **DNS only（仅 DNS，灰色云朵）**。
 4. 保存后回到向导按回车。安装器会启动网站，等待域名解析和证书，并检查能否正常打开。
 
-对应页面：[阿里云：云解析 DNS → 公网权威解析 → 解析设置](https://help.aliyun.com/zh/dns/pubz-add-website-parsing) · [华为云：云解析服务 → 公网域名 → 管理解析](https://support.huaweicloud.com/usermanual-dns/dns_usermanual_06012.html) · [Cloudflare：DNS → Records](https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/)。
+对应页面：[阿里云：云解析 DNS → 公网权威解析 → 解析设置](https://help.aliyun.com/zh/dns/pubz-add-website-parsing) · [华为云：云解析服务 → 公网域名 → 管理解析](https://support.huaweicloud.com/usermanual-dns/dns_usermanual_06012.html) · 腾讯云：DNSPod → 我的域名 → 解析 → 添加记录（主机记录 `blog`，线路「默认」）· [Cloudflare：DNS → Records](https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/)。
 
 ## 方法二：给向导一次性用的 DNS 凭据
 
@@ -28,6 +28,7 @@
 | 阿里云云解析 DNS | `AccessKey ID` 和 `AccessKey Secret`；建议用 [RAM 用户](https://help.aliyun.com/zh/ram/user-guide/create-a-ram-user) | 目标域名的 `alidns:DescribeDomainRecords` / `alidns:AddDomainRecord`，[官方权限表](https://www.alibabacloud.com/help/en/dns/api-alidns-2015-01-09-ram) |
 | 华为云云解析服务 | IAM 用户的 `Access Key ID` / `Secret Access Key`。如果账户需要项目范围，填 `华北-北京四` 的项目 ID。已有临时 IAM Token 的也可选择单独的 Token 入口 | `dns:zone:list`、`dns:recordset:list`、`dns:recordset:create`，按[查询公网域名](https://support.huaweicloud.com/api-dns/dns_api_62003.html)和[创建记录集](https://support.huaweicloud.com/api-dns/CreateRecordSet.html)配置最小授权 |
 | Cloudflare DNS | 为该域名创建 [API Token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)；不用 Global API Key | Zone → Zone → Read；Zone → DNS → Edit；Resources 只包含这个域名 |
+| 腾讯云 DNSPod | 控制台「访问管理 → API 密钥管理」里的 `SecretId` 和 `SecretKey`。建议用[子用户](https://cloud.tencent.com/document/product/598/13674)并只授 DNSPod 权限 | `dnspod:DescribeRecordList`、`dnspod:CreateRecord`，或预设策略 `QcloudDNSPodFullAccess`，见[授权策略语法](https://cloud.tencent.com/document/product/302/105718) |
 
 向导还会问「托管域名」，这是控制台域名列表里的名称，例如 `example.com`，不一定等于你建站用的 `blog.example.com`。不要把主账号密钥、域名商登录密码或你自己的站点后台密码贴进去。若 Token 已过期、权限配置太麻烦，选手动加记录，效果一样。
 

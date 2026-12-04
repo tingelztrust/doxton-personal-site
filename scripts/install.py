@@ -22,7 +22,7 @@ from remote_auth import RemoteAdmin
 from wizard import DEFAULT_EMAIL, answer, complete_inputs, email_ok, parse_answer, private_ip, route_for
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = 'personal-site:0.1.0-rc.5'
+IMAGE = 'personal-site:0.1.0-rc.6'
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -230,8 +230,8 @@ def setup_dns(c, ask=None):
     if ask is None:
         return
     print('  1 我自己加 / 已添加（推荐，不需要密钥）\n  2 阿里云 AccessKey\n'
-          '  3 华为云 AK/SK\n  4 Cloudflare API Token\n  5 华为云 IAM Token（已有时可用）')
-    option = answer(ask, '选域名解析方式', '1', lambda s: s in ('1','2','3','4','5'), '请输入 1 到 5。')
+          '  3 华为云 AK/SK\n  4 Cloudflare API Token\n  5 华为云 IAM Token（已有时可用）\n  6 腾讯云 SecretId / SecretKey（DNSPod）')
+    option = answer(ask, '选域名解析方式', '1', lambda s: s in ('1','2','3','4','5','6'), '请输入 1 到 6。')
     if option == '1':
         print('请在域名控制台添加 A 记录；已有相同记录不用再加。若使用 Cloudflare，请选「仅 DNS」。')
         ask('在控制台保存后按回车继续：')
@@ -239,7 +239,8 @@ def setup_dns(c, ask=None):
     root = parse_answer(ask, 'DNS 控制台里的托管域名（例如 example.com）：', domain_name)
     methods = {'2':('aliyun', ('AccessKey ID','AccessKey Secret')),
                '3':('huawei', ('Access Key ID','Secret Access Key')),
-               '4':('cloudflare', ('API Token',)), '5':('huaweitoken', ('IAM Token',))}
+               '4':('cloudflare', ('API Token',)), '5':('huaweitoken', ('IAM Token',)),
+               '6':('tencent', ('SecretId', 'SecretKey'))}
     method, labels = methods[option]
     if not sys.stdin.isatty():
         raise ValueError('请输入凭据前，先用本机终端或 SSH 终端打开向导；不从管道接收 DNS 密钥。')

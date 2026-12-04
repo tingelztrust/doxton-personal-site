@@ -16,6 +16,7 @@ from urllib.parse import quote, urlencode, urlsplit
 ALI = 'https://alidns.aliyuncs.com/'
 HUAWEI = 'https://dns.cn-north-4.myhuaweicloud.com'
 CLOUDFLARE = 'https://api.cloudflare.com/client/v4'
+TENCENT = 'https://dnspod.tencentcloudapi.com/'
 TTL = 600
 
 
@@ -140,6 +141,42 @@ def huawei_call(path, query, data, credentials, token=False):
     return exchange(url, query=query, raw=body, headers=headers)
 
 
+TENCENT_ERRORS = (
+    ('AuthFailure.TokenFailure', 'Token 无效或已过期'),
+    ('AuthFailure', 'SecretId 或 SecretKey 不被接受'),
+    ('UnauthorizedOperation', '这对密钥没有该域名的解析权限'),
+    ('InvalidParameter.DomainNotExist', '域名不在这个腾讯云账号的 DNSPod 里'),
+    ('ResourceNotFound.NoDataOfDomain', '域名不在这个腾讯云账号的 DNSPod 里'),
+    ('LimitExceeded', '腾讯云限制了请求频率'),
+    ('FailedOperation', '腾讯云侧操作失败'),
+)
+
+
+def tencent_call(action, params, secret_id, secret_key):
+    host = 'dnspod.tencentcloudapi.com'
+    content_type = 'application/json; charset=utf-8'
+    timestamp = str(int(time.time()))
+    date = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    body = json.dumps(params, separators=(',', ':')).encode()
+    canonical = '\n'.join(('POST', '/', '', f'content-type:{content_type}\nhost:{host}\n',
+                           'content-type;host', hashlib.sha256(body).hexdigest()))
+    scope = f'{date}/dnspod/tc3_request'
+    string_to_sign = '\n'.join(('TC3-HMAC-SHA256', timestamp, scope, hashlib.sha256(canonical.encode()).hexdigest()))
+    key = hmac.digest(hmac.digest(hmac.digest(('TC3'+secret_key).encode(), date.encode(), 'sha256'), b'dnspod', 'sha256'), b'tc3_request', 'sha256')
+    signature = hmac.digest(key, string_to_sign.encode(), 'sha256').hex()
+    result = exchange(TENCENT, raw=body, method='POST', headers={
+        'Content-Type': content_type, 'Host': host, 'X-TC-Action': action, 'X-TC-Timestamp': timestamp,
+        'X-TC-Version': '2021-03-23',
+        'Authorization': f'TC3-HMAC-SHA256 Credential={secret_id}/{scope}, SignedHeaders=content-type;host, Signature={signature}'})
+    response = result.get('Response') if isinstance(result, dict) else None
+    error = response.get('Error') if isinstance(response, dict) else None
+    if not isinstance(response, dict) or error:
+        code = str(error.get('Code', '')) if isinstance(error, dict) else ''
+        hint = next((text for start, text in TENCENT_ERRORS if code.startswith(start)), '请检查密钥、域名和权限')
+        raise RuntimeError(f'腾讯云 DNSPod 未完成请求（{code or "无有效响应"}）。{hint}；也可以改为手动添加记录。')
+    return response
+
+
 def checked_zone(zones, root, dot, healthy):
     matching = [z for z in zones if z['name'] == root + dot and z.get('status') == healthy]
     if len(matching) != 1 or not re.fullmatch(r'[a-fA-F0-9-]{8,80}', matching[0]['id']):
@@ -150,6 +187,21 @@ def checked_zone(zones, root, dot, healthy):
 def provider(method, root, domain, *credentials):
     if domain != root and not domain.endswith('.'+root):
         raise ValueError('网站域名必须是托管域名本身或它的子域名。')
+    if method == 'tencent':
+        rr = '@' if domain == root else domain[:-(len(root)+1)]
+        def read():
+            records = []
+            for offset in range(0, 9000, 3000):
+                result = tencent_call('DescribeRecordList', {'Domain':root, 'SubDomain':rr, 'Offset':offset,
+                                                             'Limit':3000, 'ErrorOnEmpty':'no'}, *credentials)
+                rows = result.get('RecordList') or []
+                records.extend(Record(r['Type'], r['Value'].rstrip('.'), r.get('Status') == 'ENABLE')
+                               for r in rows if r.get('Name', '').lower() in (rr, root) and r.get('Line', '默认') == '默认')
+                if len(rows) < 3000:
+                    return records
+            raise RuntimeError('同名 DNS 记录过多，请改为手动解析。')
+        return read, lambda ip: tencent_call('CreateRecord', {'Domain':root, 'RecordType':'A', 'RecordLine':'默认',
+                                                              'Value':ip, 'SubDomain':rr, 'TTL':TTL}, *credentials)
     if method == 'aliyun':
         rr = '@' if domain == root else domain[:-(len(root)+1)]
         def read():

@@ -1,5 +1,7 @@
 # Personal Site
 
+欢迎访问我的个人网站：[«redacted:secret-source».com](https://«redacted:secret-source».com/)。
+
 自托管的个人网站。Astro 前台，Payload 3 中文后台，PostgreSQL 存内容。在后台点发布，程序生成静态页面并切换上线；留言、音乐、荐歌这类需要当场处理的请求走动态接口。源码 MIT，仓库目前私有。
 
 ## 目录
@@ -15,6 +17,7 @@
 - [日常维护](#日常维护)
 - [已知限制](#已知限制)
 - [开发](#开发)
+- [联系](#联系)
 
 ## 功能
 
@@ -46,7 +49,7 @@
 
 单机：网站、后台、数据库在同一台机器。第一次装选这个。
 
-1. 下载 [`personal-site-0.1.0-rc.5.zip`](https://github.com/tingelztrust/personal-site/releases/tag/v0.1.0-rc.5)，解压。下载需要有权访问本仓库的 GitHub 账号。远程服务器用 SFTP 把整个文件夹传到账号主目录，步骤见[安装说明](docs/安装说明.md#把安装包放到服务器)。
+1. 下载 [`personal-site-0.1.0-rc.6.zip`](https://github.com/tingelztrust/personal-site/releases/tag/v0.1.0-rc.6)，解压。下载需要有权访问本仓库的 GitHub 账号。远程服务器用 SFTP 把整个文件夹传到账号主目录，步骤见[安装说明](docs/安装说明.md#把安装包放到服务器)。
 2. 进入能看到 `install.sh` 的目录，运行：
 
    ```bash
@@ -111,6 +114,7 @@
 | 阿里云云解析 | `2` | AccessKey ID、AccessKey Secret | 该域名的 `alidns:DescribeDomainRecords`、`alidns:AddDomainRecord` |
 | 华为云云解析 | `3` | Access Key ID、Secret Access Key；账户要求项目范围时再填项目 ID | `dns:zone:list`、`dns:recordset:list`、`dns:recordset:create` |
 | 华为云，已有临时凭据 | `5` | IAM Token | 同上 |
+| 腾讯云 DNSPod | `6` | SecretId、SecretKey | 该域名的 `dnspod:DescribeRecordList`、`dnspod:CreateRecord`，或预设策略 `QcloudDNSPodFullAccess` |
 | Cloudflare | `4` | API Token | Zone → Read，DNS → Edit，范围限定该域名；记录必须是「仅 DNS」，橙色云朵会导致证书申请失败 |
 
 用凭据时向导先查记录：已有相同的 A 记录就跳过；已有指向其他 IP 的 A、AAAA、CNAME 或暂停记录会停下，不覆盖。凭据只在终端输入一次，不写入磁盘。
@@ -177,3 +181,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
 其他文档：[安全说明](docs/安全说明.md) · [发布流程](docs/发布说明.md)
+
+## 联系
+
+有其他需求（想加的功能、部署方式、文档），或者安装时卡住了，可以在仓库提 Issue，或者用[我的个人网站](https://«redacted:secret-source».com/)上的邮箱联系我。

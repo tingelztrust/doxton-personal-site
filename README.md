@@ -1,6 +1,6 @@
 # Personal Site
 
-欢迎访问我的个人网站：[«redacted:secret-source».com](https://«redacted:secret-source».com/)。
+欢迎访问我的个人网站：[«redacted:secret-source».com](https://tingelztrust.com/)。
 
 自托管的个人网站。Astro 前台，Payload 3 中文后台，PostgreSQL 存内容。在后台点发布，程序生成静态页面并切换上线；留言、音乐、荐歌这类需要当场处理的请求走动态接口。源码 MIT，仓库目前私有。
 

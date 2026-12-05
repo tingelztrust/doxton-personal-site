@@ -2,8 +2,6 @@
 
 欢迎访问我的个人网站：https://tingelztrust.com/
 
-自托管的个人网站。Astro 前台，Payload 3 中文后台，PostgreSQL 存内容。在后台点发布，程序生成静态页面并切换上线；留言、音乐、荐歌这类需要当场处理的请求走动态接口。源码 MIT，仓库目前私有。
-
 ## 目录
 
 - [功能](#功能)
@@ -184,4 +182,4 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 
 ## 联系
 
-有其他需求（想加的功能、部署方式、文档），或者安装时卡住了，可以在仓库提 Issue，或者用[我的个人网站](https://«redacted:secret-source».com/)上的邮箱联系我。
+有其他需求（想加的功能、部署方式、文档），或者安装时卡住了，可以在仓库提 Issue，或者用 doxton@tingelztrust.com 邮箱联系我。
